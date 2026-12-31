@@ -44,6 +44,7 @@
   .play svg.ring circle{fill:none;stroke-width:8}
   .play .tri{width:0;height:0;border-left:40px solid #fff;border-top:25px solid transparent;border-bottom:25px solid transparent;margin-left:10px}
   .play.busy .tri{opacity:.35}
+  .play.on .tri{width:34px;height:46px;border:0;border-left:12px solid #fff;border-right:12px solid #fff;margin:0}
   .hint{font-weight:700;color:var(--dim);min-height:22px;text-align:center}
   .opts{display:grid;gap:10px;margin-top:auto}
   .opt{border:0;border-radius:18px;color:#fff;font:inherit;font-size:19px;font-weight:800;padding:20px 16px;min-height:74px;cursor:pointer;text-align:left;transition:opacity .2s,transform .1s}
@@ -1083,7 +1084,7 @@ async function nextQuestion() {
   audio.src = q.data.preview; audio.load();
   // Previews are 30 s; start somewhere in the middle, away from silent intros/fade-outs.
   q.start = 4 + Math.random() * Math.max(0, 22 - cfg.len);
-  q.plays = 0;
+  q.pos = 0;
 
   const t = norm(q.song[3]);
   const others = shuffle(game.pool.filter(s => s !== q.song && norm(s[3]) !== t));
@@ -1099,30 +1100,37 @@ async function nextQuestion() {
   playClip();
 }
 
-let stopTimer = 0, raf = 0;
+let raf = 0;
 function ring(f) { $('ringfg').style.strokeDashoffset = 440 * (1 - f); }
 function setHint(t) { $('hint').textContent = t; }
-function stopClip() { clearTimeout(stopTimer); cancelAnimationFrame(raf); audio.onplaying = null; audio.loop = false; audio.pause(); }
+function stopClip() { cancelAnimationFrame(raf); audio.onplaying = null; audio.loop = false; audio.pause(); $('play').classList.remove('on'); $('play').ariaLabel = 'Afspil klip'; }
 
+// Tap = play / pause / continue. q.pos remembers how far into the clip we got; a finished clip starts over.
 function playClip() {
   const q = game && game.q;
   if (!q || !q.song || q.answered) return;
+  if ($('play').classList.contains('on')) {
+    q.pos = Math.min(cfg.len, Math.max(0, audio.currentTime - q.start));
+    stopClip(); setHint('Pause – tryk for at fortsætte');
+    return;
+  }
   stopClip();
+  $('play').classList.add('on'); $('play').ariaLabel = 'Pause';
   const go = () => {
-    audio.currentTime = q.start;
-    audio.play().catch(() => setHint('Tryk på ▶ for at høre klippet'));
+    audio.currentTime = q.start + (q.pos || 0);
+    audio.play().catch(() => { stopClip(); setHint('Tryk på knappen for at høre klippet'); });
   };
   audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
   // In the tap handler so iOS treats it as user-initiated playback.
   if (audio.readyState < 1) audio.play().catch(() => {});
   setHint('Lytter…');
-  audio.onplaying = () => {
-    if (audio.currentTime < q.start - 0.5) return;
-    const t0 = performance.now(), dur = cfg.len * 1000;
-    const tick = () => { const f = Math.min(1, (performance.now() - t0) / dur); ring(f); if (f < 1) raf = requestAnimationFrame(tick); };
-    tick();
-    stopTimer = setTimeout(() => { audio.pause(); ring(1); q.plays++; setHint('Hør igen eller vælg et svar'); }, dur);
+  const tick = () => {
+    const f = (audio.currentTime - q.start) / cfg.len;
+    ring(Math.min(1, Math.max(0, f)));
+    if (f < 1) { raf = requestAnimationFrame(tick); return; }
+    stopClip(); ring(1); q.pos = 0; setHint('Tryk for at høre igen, eller vælg et svar');
   };
+  tick();
 }
 $('play').onclick = playClip;
 
