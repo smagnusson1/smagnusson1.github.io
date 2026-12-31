@@ -51,12 +51,25 @@
   .opt:nth-child(1){background:var(--c1)}.opt:nth-child(2){background:var(--c2)}
   .opt:nth-child(3){background:var(--c3)}.opt:nth-child(4){background:var(--c4)}
   .opt:disabled{cursor:default}
-  .opts.done .opt{opacity:.25}
-  .opts.done .opt.right{opacity:1;box-shadow:0 0 0 4px var(--ok)}
-  .opts.done .opt.wrong{opacity:1;box-shadow:0 0 0 4px var(--bad)}
+  .opts.done .opt{background:#2a2750;color:#8d89b8}
+  .opts.done .opt.right{background:var(--ok);color:#fff;animation:pop .45s}
+  .opts.done .opt.wrong{background:var(--bad);color:#fff;animation:shake .5s}
+  .opt.right::after,.opt.wrong::after{float:right;font-size:24px;line-height:1}
+  .opt.right::after{content:"✓"}.opt.wrong::after{content:"✗"}
+  body{transition:background .4s}
+  body.tint-ok{background:#0f3a2a}body.tint-no{background:#3d1422}
   .reveal{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
-  .verdict{font-size:30px;font-weight:900}
-  .verdict.ok{color:var(--ok)}.verdict.no{color:var(--bad)}
+  .verdict{font-size:46px;font-weight:900;line-height:1;animation:pop .5s}
+  .verdict.ok{color:var(--ok)}.verdict.no{color:#ff6b70}
+  .sub{font-size:18px;font-weight:800;min-height:24px}
+  .sub.ok{color:#9ff0c0}.sub.no{color:#ffb3b6}
+  .bump{display:inline-block;animation:pop .5s}
+  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+  .confetti i{position:absolute;top:-16px;width:9px;height:15px;border-radius:2px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+  @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+  @media (prefers-reduced-motion:reduce){.opt,.verdict,.bump{animation:none!important}body{transition:none}}
   .cover{width:min(78vw,300px);aspect-ratio:1;border-radius:16px;background:#000 center/cover no-repeat;box-shadow:0 18px 40px #0008}
   .song{font-size:24px;font-weight:900;line-height:1.15}
   .artist{font-size:18px;color:var(--dim);font-weight:700}
@@ -109,6 +122,7 @@
     <div class="top"><span></span><span>Sang <b id="qn2"></b></span><span>Point <b id="sc2">0</b></span></div>
     <div class="reveal">
       <div class="verdict" id="verdict"></div>
+      <div class="sub" id="sub"></div>
       <div class="cover" id="cover" role="img" aria-label="Albumcover"></div>
       <div><div class="song" id="rtitle"></div><div class="artist" id="rartist"></div></div>
     </div>
@@ -1118,6 +1132,9 @@ function answer(s, btn) {
   stopClip();
   const ok = s === q.song;
   if (ok) game.score++;
+  game.streak = ok ? (game.streak || 0) + 1 : 0;
+  sfx(ok);
+  try { navigator.vibrate?.(ok ? 40 : [90, 60, 90]); } catch (e) {}
   game.log.push({ song: q.song, data: q.data, ok });
   const heard = store('heard') || [];
   store('heard', [...heard.filter(x => x !== q.song[0]), q.song[0]]);
@@ -1128,8 +1145,12 @@ function answer(s, btn) {
   [...$('opts').children].find(b => b.textContent === q.song[3]).classList.add('right');
 
   setTimeout(() => {
-    $('verdict').textContent = ok ? 'Rigtigt!' : 'Forkert';
+    $('verdict').textContent = ok ? 'Rigtigt!' : 'Forkert!';
     $('verdict').className = 'verdict ' + (ok ? 'ok' : 'no');
+    $('sub').className = 'sub ' + (ok ? 'ok' : 'no');
+    $('sub').textContent = ok ? (game.streak >= 2 ? `${game.streak} rigtige i træk!` : '+1 point') : `I svarede: ${s[3]}`;
+    document.body.classList.add(ok ? 'tint-ok' : 'tint-no');
+    if (ok) { confetti(); $('sc2').className = 'bump'; } else $('sc2').className = '';
     setCover($('cover'), q.data, 'cover_xl');
     $('rtitle').textContent = q.song[3];
     $('rartist').textContent = q.song[2];
@@ -1138,9 +1159,40 @@ function answer(s, btn) {
     show('s-reveal');
     // Keep the song playing (looping) on the reveal screen until "Videre".
     audio.loop = true; audio.currentTime = 0; audio.play().catch(() => {});
-  }, 700);
+  }, 1000);
 }
-$('next').onclick = () => { stopClip(); game.i++; show('s-game'); nextQuestion(); };
+
+// Short synth sounds for right/wrong (no files needed). Called in the tap, so iOS allows it.
+let ac;
+function sfx(ok) {
+  try {
+    ac ||= new (window.AudioContext || window.webkitAudioContext)();
+    ac.resume();
+    const t = ac.currentTime, notes = ok ? [523, 659, 784, 1047] : [196, 131];
+    notes.forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      const st = t + i * (ok ? 0.09 : 0.2), d = ok ? 0.18 : 0.32;
+      o.type = ok ? 'triangle' : 'sawtooth'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.exponentialRampToValueAtTime(ok ? 0.3 : 0.18, st + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + d);
+      o.connect(g).connect(ac.destination); o.start(st); o.stop(st + d + 0.05);
+    });
+  } catch (e) {}
+}
+
+function clearFx() { document.body.classList.remove('tint-ok', 'tint-no'); document.querySelectorAll('.confetti').forEach(c => c.remove()); }
+
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#ff5a5f', '#1fb5a8', '#f2a516', '#7b6cf6', '#2ec36b', '#ffffff'];
+  const c = document.createElement('div'); c.className = 'confetti';
+  c.innerHTML = Array.from({ length: 70 }, () =>
+    `<i style="left:${Math.random() * 100}%;background:${cols[Math.random() * 6 | 0]};animation-delay:${(Math.random() * 0.5).toFixed(2)}s;animation-duration:${(1.8 + Math.random() * 1.4).toFixed(2)}s"></i>`).join('');
+  document.body.append(c);
+  setTimeout(() => c.remove(), 4000);
+}
+$('next').onclick = () => { stopClip(); clearFx(); game.i++; show('s-game'); nextQuestion(); };
 
 function endGame() {
   stopClip();
@@ -1172,7 +1224,7 @@ function setCover(el, d, size) {
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); scrollTo(0, 0); }
 $('go').onclick = startGame;
 $('again').onclick = () => { renderSettings(); show('s-start'); };
-$('quit').onclick = () => { stopClip(); game = null; renderSettings(); show('s-start'); };
+$('quit').onclick = () => { stopClip(); clearFx(); game = null; renderSettings(); show('s-start'); };
 renderSettings();
 </script>
 </body>
