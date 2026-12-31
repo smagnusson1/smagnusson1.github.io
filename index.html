@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15132b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gæt Sangen">
+<title>Gæt Sangen</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23ff5a5f'/><path d='M40 25v38a11 11 0 1 0 8 10V40l22-6V25z' fill='%23fff'/></svg>">
+<style>
+  :root{--bg:#15132b;--card:#221f42;--line:#35315e;--txt:#fff;--dim:#a9a5d1;
+        --c1:#ff5a5f;--c2:#1fb5a8;--c3:#f2a516;--c4:#7b6cf6;--ok:#2ec36b;--bad:#e5484d}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+    font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{display:flex;justify-content:center}
+  main{width:100%;max-width:520px;min-height:100%;padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+  .screen{display:none;flex:1;flex-direction:column;gap:14px}
+  .screen.on{display:flex}
+  h1{font-size:44px;line-height:1;margin:4px 0 4px;letter-spacing:-1.5px;font-weight:900}
+  h1 span{color:var(--c1)}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:1.2px;color:var(--dim);margin:0 0 10px;font-weight:700}
+  p{margin:0;color:var(--dim)}
+  .box{background:var(--card);border-radius:20px;padding:16px 18px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:2px solid var(--line);background:none;color:var(--txt);border-radius:999px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+  .chip.on{background:var(--c1);border-color:var(--c1)}
+  .row{display:flex;align-items:center;gap:14px}
+  input[type=range]{flex:1;accent-color:var(--c1);height:32px}
+  .val{min-width:64px;text-align:right;font-weight:800;font-size:20px}
+  .btn{border:0;border-radius:18px;background:var(--c1);color:#fff;font:inherit;font-size:20px;font-weight:800;padding:18px;cursor:pointer;width:100%}
+  .btn.ghost{background:var(--card);color:var(--txt)}
+  .btn:disabled{opacity:.4}
+  .top{display:flex;justify-content:space-between;align-items:center;font-weight:800;color:var(--dim)}
+  .top b{color:var(--txt)}
+  .x{background:none;border:0;color:var(--dim);font:inherit;font-weight:700;cursor:pointer;padding:6px 0}
+  .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--c1);width:0;transition:width .3s}
+  .stage{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0}
+  .play{position:relative;width:150px;height:150px;border-radius:50%;border:0;background:var(--card);color:#fff;cursor:pointer;display:grid;place-items:center}
+  .play svg.ring{position:absolute;inset:0;transform:rotate(-90deg)}
+  .play svg.ring circle{fill:none;stroke-width:8}
+  .play .tri{width:0;height:0;border-left:40px solid #fff;border-top:25px solid transparent;border-bottom:25px solid transparent;margin-left:10px}
+  .play.busy .tri{opacity:.35}
+  .hint{font-weight:700;color:var(--dim);min-height:22px;text-align:center}
+  .opts{display:grid;gap:10px;margin-top:auto}
+  .opt{border:0;border-radius:18px;color:#fff;font:inherit;font-size:19px;font-weight:800;padding:20px 16px;min-height:74px;cursor:pointer;text-align:left;transition:opacity .2s,transform .1s}
+  .opt:active{transform:scale(.98)}
+  .opt:nth-child(1){background:var(--c1)}.opt:nth-child(2){background:var(--c2)}
+  .opt:nth-child(3){background:var(--c3)}.opt:nth-child(4){background:var(--c4)}
+  .opt:disabled{cursor:default}
+  .opts.done .opt{opacity:.25}
+  .opts.done .opt.right{opacity:1;box-shadow:0 0 0 4px var(--ok)}
+  .opts.done .opt.wrong{opacity:1;box-shadow:0 0 0 4px var(--bad)}
+  .reveal{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .verdict{font-size:30px;font-weight:900}
+  .verdict.ok{color:var(--ok)}.verdict.no{color:var(--bad)}
+  .cover{width:min(78vw,300px);aspect-ratio:1;border-radius:16px;background:#000 center/cover no-repeat;box-shadow:0 18px 40px #0008}
+  .song{font-size:24px;font-weight:900;line-height:1.15}
+  .artist{font-size:18px;color:var(--dim);font-weight:700}
+  .big{font-size:76px;font-weight:900;line-height:1;text-align:center;margin-top:30px}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .li{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:8px}
+  .li i{width:48px;height:48px;border-radius:8px;flex:none;background:#000 center/cover no-repeat}
+  .li div{flex:1;min-width:0}
+  .li b,.li small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .li small{color:var(--dim)}
+  .li .m{font-size:22px;font-weight:900}
+  .spacer{flex:1}
+</style>
+</head>
+<body>
+<main>
+  <!-- START -->
+  <section class="screen on" id="s-start">
+    <div><h1>Gæt<br><span>Sangen</span></h1><p>Danske hits. Én telefon, bliv enige, tryk.</p></div>
+    <div class="box"><h2>Fra</h2><div class="chips" id="from"></div><h2 style="margin-top:16px">Til og med</h2><div class="chips" id="to"></div></div>
+    <div class="box">
+      <h2>Klip-længde</h2>
+      <div class="row"><input type="range" id="len" min="1" max="5" step="1"><span class="val" id="lenv"></span></div>
+    </div>
+    <div class="box">
+      <h2>Antal sange</h2>
+      <div class="chips" id="counts"></div>
+    </div>
+    <div class="spacer"></div>
+    <p id="poolinfo" style="text-align:center"></p>
+    <button class="btn" id="go">Start</button>
+  </section>
+
+  <!-- GAME -->
+  <section class="screen" id="s-game">
+    <div class="top"><button class="x" id="quit">✕ Stop</button><span>Sang <b id="qn"></b></span><span>Point <b id="sc">0</b></span></div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="stage">
+      <button class="play" id="play" aria-label="Afspil klip">
+        <svg class="ring" viewBox="0 0 150 150"><circle cx="75" cy="75" r="70" stroke="#35315e"/><circle id="ringfg" cx="75" cy="75" r="70" stroke="#ff5a5f" stroke-dasharray="440" stroke-dashoffset="440" stroke-linecap="round"/></svg>
+        <span class="tri"></span>
+      </button>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div class="opts" id="opts"></div>
+  </section>
+
+  <!-- REVEAL -->
+  <section class="screen" id="s-reveal">
+    <div class="top"><span></span><span>Sang <b id="qn2"></b></span><span>Point <b id="sc2">0</b></span></div>
+    <div class="reveal">
+      <div class="verdict" id="verdict"></div>
+      <div class="cover" id="cover" role="img" aria-label="Albumcover"></div>
+      <div><div class="song" id="rtitle"></div><div class="artist" id="rartist"></div></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="next">Videre</button>
+  </section>
+
+  <!-- END -->
+  <section class="screen" id="s-end">
+    <div class="big" id="final"></div>
+    <p style="text-align:center;font-weight:700" id="finalmsg"></p>
+    <div class="list" id="recap"></div>
+    <button class="btn" id="again">Spil igen</button>
+  </section>
+</main>
+<audio id="audio" preload="auto"></audio>
+
+<script>
+// [deezerId, year, artist, title]
+const SONGS = [
+[515185112, 1960, "Katy Bødtger", "Det var en yndig tid"],
+[122976168, 1961, "Dario Campeotto", "Angelique"],
+[15655699, 1961, "Dario Campeotto", "Stjerner på himlen"],
+[1943738077, 1962, "Ellen Winther", "Vuggevise"],
+[68870511, 1962, "Papa Bue's Viking Jazzband", "Alt er Skønt"],
+[10028135, 1963, "Grethe og Jørgen Ingmann", "Dansevise"],
+[11266658, 1964, "Bjørn Tidmand", "Den Unge Gartners Morgensang"],
+[7029323, 1964, "Bjørn Tidmand", "Lille sommerfugl"],
+[10028137, 1964, "Bjørn Tidmand", "Sangen om dig"],
+[15662843, 1965, "Otto Brandenburg", "Når en sailor går i land"],
+[13460126, 1965, "Otto Brandenburg", "Susanne, Birgitte og Hanne"],
+[10028134, 1965, "Otto Brandenburg", "To Lys På Et Bord"],
+[3873876, 1966, "Ulla Pia", "Flower power tøj"],
+[13530630, 1966, "Ulla Pia", "Stop mens legen er go"],
+[10028138, 1966, "Ulla Pia", "Stop mens legen er god"],
+[4013437, 1967, "Sir Henry & His Butlers", "Juicy Lucy"],
+[11266660, 1968, "Gitte Haenning", "Ta' med ud å fisk"],
+[138219931, 1969, "Daimi", "Der er noget i luften"],
+[15662826, 1970, "Lille Palle", "Knalde Kalle"],
+[61432588, 1970, "Peter Belli", "Blækspruttesangen"],
+[13261010, 1970, "Peter Belli", "København"],
+[2958353, 1970, "Peter Belli", "Menneskejagten"],
+[13261017, 1970, "Peter Belli", "Ribbet Og Flået"],
+[2958350, 1970, "Peter Belli", "Ulven Peter"],
+[15430673, 1972, "John Mogensen", "Der Er Noget Galt I Danmark"],
+[15430676, 1972, "John Mogensen", "Du Ser Mig Når Jeg Kommer"],
+[90153651, 1972, "John Mogensen", "Ensomhedens Gade Nr. 9"],
+[90153645, 1972, "John Mogensen", "Erik Oluf Andersen"],
+[15430670, 1972, "John Mogensen", "Fut I Fejemøget"],
+[90153675, 1972, "John Mogensen", "Hva' Pokker Ska' Jeg Gøre?"],
+[90153665, 1972, "John Mogensen", "Karl Herman Og Jeg"],
+[90153647, 1972, "John Mogensen", "Livet Er Kort"],
+[15431410, 1972, "John Mogensen", "Mandalay"],
+[90153673, 1972, "John Mogensen", "Mig Og Margrethe"],
+[90153687, 1972, "John Mogensen", "Nede I Møjet"],
+[90153659, 1972, "John Mogensen", "Nina Kære Nina"],
+[90153661, 1972, "John Mogensen", "Sidder På Et Værtshus"],
+[15430679, 1972, "John Mogensen", "Så Længe Jeg Lever"],
+[15430669, 1972, "John Mogensen", "To Mennesker På En Strand"],
+[90153653, 1972, "John Mogensen", "Åh, Hvilken Herlig Nat"],
+[35390491, 1973, "Kim Larsen", "Blaffersangen"],
+[109702296, 1973, "Kim Larsen", "Byens Hotel"],
+[35390751, 1973, "Kim Larsen", "Christianshavns Kanal"],
+[109702306, 1973, "Kim Larsen", "Det Er I Dag Et Vejr"],
+[35390481, 1973, "Kim Larsen", "Det Rager Mig En Bønne"],
+[109702302, 1973, "Kim Larsen", "Hvis Din Far Gir Dig Lov"],
+[35390451, 1973, "Kim Larsen", "Joanna"],
+[35390601, 1973, "Kim Larsen", "Maria"],
+[35390431, 1973, "Kim Larsen", "Nanna"],
+[11266635, 1973, "Røde Mor", "Ta' på landet"],
+[4710003, 1975, "Bjørn & Okay", "Døllefjælde-Musse"],
+[13210690, 1975, "Gasolin'", "Det Var Inga, Katinka Og Smukke Charley På Sin Harley"],
+[13210705, 1975, "Gasolin'", "Hvad gør vi nu, lille du"],
+[13272274, 1975, "Gasolin'", "Jeg Troede Jeg Var"],
+[13210699, 1975, "Gasolin'", "Kloden Drejer Stille Rundt"],
+[3746548, 1975, "Gasolin'", "Kvinde Min"],
+[109702290, 1975, "Gasolin'", "Langebro"],
+[13210702, 1975, "Gasolin'", "Masser Af Succes"],
+[3746556, 1975, "Gasolin'", "Nanna"],
+[3746541, 1975, "Gasolin'", "På Banen"],
+[13210693, 1975, "Gasolin'", "Rabalderstræde"],
+[3746569, 1975, "Gasolin'", "Sirenesangen"],
+[109702328, 1975, "Gasolin'", "Som Et Strejf Af En Dråbe"],
+[3746566, 1975, "Gasolin'", "Stakkels Jim"],
+[13210704, 1975, "Gasolin'", "Strengelegen"],
+[13210701, 1975, "Gasolin'", "U Lu La Lu"],
+[56976841, 1975, "Ib Grønbech", "Der Er Rigtigt Mange, Der Piller Næse, Når De Holder For Rødt"],
+[16713146, 1975, "Ib Grønbech", "Jeg har fået en trailer og mor har mave på"],
+[127500731, 1975, "Keld & Hilda", "Sommerregn"],
+[66863826, 1975, "Lone Kellermann & Rockbandet", "Se Venedig Og Dø"],
+[61432647, 1975, "Søren Kragh-Jacobsen", "Kender Du Det?"],
+[3746564, 1976, "Gasolin'", "Hva' Gør Vi Nu, Lille Du?"],
+[109702298, 1976, "Kim Larsen", "Det Er En Kold Tid"],
+[13246735, 1977, "Bifrost", "Det Er Morgen"],
+[13246587, 1977, "Bifrost", "Faldet"],
+[13246740, 1977, "Bifrost", "Hej Maria"],
+[2944884461, 1977, "Bifrost", "Ragnarök"],
+[13246737, 1977, "Bifrost", "Rippet Og Flået"],
+[56985771, 1977, "Flemming Bamse Jørgensen", "Alice"],
+[13210707, 1977, "Gasolin'", "Det Bedste Til Mig Og Mine Venner"],
+[13248364, 1977, "Gasolin'", "Kattemor"],
+[13248366, 1977, "Gasolin'", "Længes Hjem"],
+[13248358, 1977, "Gasolin'", "Smukke Møller"],
+[6166600, 1978, "Brdr. Olsen", "Dans Dans Dans"],
+[3068776, 1978, "Brdr. Olsen", "San Francisco"],
+[1132157, 1978, "Gnags", "Burhøns"],
+[7331223, 1978, "Mabel", "Boom Boom"],
+[573470682, 1979, "Rugsted & Kreutzfeldt", "Godda' Igen"],
+[134952862, 1979, "Rugsted & Kreutzfeldt", "Jeg ved det godt"],
+[134952860, 1979, "Rugsted & Kreutzfeldt", "Sad I Parken"],
+[14310786, 1979, "Tommy Seebach", "Det' det jeg altid har sagt"],
+[15665041, 1979, "Tommy Seebach", "Det' gratis"],
+[14310735, 1979, "Tommy Seebach", "Disco Tango"],
+[15665359, 1979, "Tommy Seebach", "Hip Hurra"],
+[107365382, 1979, "Tommy Seebach", "Hip Hurra Det' Min Fødselsdag"],
+[15665039, 1979, "Tommy Seebach", "Pyjamas for to"],
+[81106500, 1979, "Tommy Seebach", "Under Stjernerne På Himlen"],
+[144104542, 1980, "Birthe Kjær", "Din Musik, Min Musik"],
+[521630592, 1980, "Birthe Kjær", "Hva' Du Ude På"],
+[144104560, 1980, "Birthe Kjær", "Hvad Er Du Ude På?"],
+[497211702, 1980, "Birthe Kjær", "Jeg Skal Aldrig Til Bal Uden Trusser"],
+[10427163, 1980, "Jodle Birge", "Peter lå i telt"],
+[134952870, 1980, "Rugsted & Kreutzfeldt", "Da Du Var Min Helt Alene"],
+[134952864, 1980, "Rugsted & Kreutzfeldt", "Spring Op, Tag Med"],
+[134952858, 1980, "Rugsted & Kreutzfeldt", "Tilfældigvis Forbi"],
+[134952882, 1980, "Rugsted & Kreutzfeldt", "Ønsker Du Var Her"],
+[13272096, 1981, "Anne Linnet Band", "Det Er Ikke Det Du Siger"],
+[1132192, 1982, "Gnags", "Rytmehans"],
+[1242267882, 1982, "Johnny Madsen", "Drengeleg"],
+[15660773, 1982, "Malurt", "Mød mig i mørket"],
+[2794996, 1982, "Rugsted & Kreutzfeldt", "Går Gennem Tiden"],
+[14921336, 1983, "Anne Linnet", "Glor På Vinduer"],
+[14921337, 1983, "Anne Linnet", "Nattog"],
+[1061767, 1983, "Gnags", "Fodgænger"],
+[1061757, 1983, "Gnags", "Fuldmånen Lyser"],
+[1132423, 1983, "Gnags", "Havnen Med Skibe"],
+[1132209, 1983, "Gnags", "Safari"],
+[1061730, 1983, "Gnags", "Slingrer Ned Ad Vestergade"],
+[1132239, 1983, "Gnags", "Tømmerflåden"],
+[2795004, 1983, "Rugsted & Kreutzfeldt", "Dag For Dag"],
+[15431342, 1983, "Tørfisk", "Tørfisk"],
+[74112391, 1984, "Anniqa", "Sikken Dejlig Dame"],
+[510570582, 1984, "Gunnar Nu Hansen", "Rap Nu"],
+[13343440, 1984, "Linnet Salomonsen", "Gadepiger"],
+[13343441, 1984, "Linnet Salomonsen", "Misbrugt Og Forladt"],
+[3060621, 1984, "Rocazino", "Aldrig Helt Alene"],
+[2162122, 1984, "Rocazino", "Dine Øjne Er Så Blå"],
+[73957052, 1984, "Tøsedrengene", "Indianer"],
+[73957056, 1984, "Tøsedrengene", "Så Gik Der Tid Med Det"],
+[14834254, 1985, "Anne Linnet", "Hils Din Mor"],
+[71476352, 1985, "Anne Linnet", "Hvor Du Er"],
+[660732182, 1985, "Anne Linnet", "Ingen Anden Drøm"],
+[71476355, 1985, "Anne Linnet", "Marquis"],
+[660732172, 1985, "Anne Linnet", "Venner"],
+[14834249, 1985, "Anne Linnet", "Venus"],
+[90667913, 1985, "Bamse", "I Kongens Have"],
+[71923834, 1985, "Bamse", "Ska' Vi Bytte Vores Huer"],
+[11266631, 1985, "Kirsten Og Søren", "Det' lige det"],
+[80727616, 1985, "Kirsten Og Søren", "Farvel og tak"],
+[84883611, 1985, "Kirsten Og Søren", "Ka' du se hva' jeg sa'e"],
+[80727604, 1985, "Kirsten Og Søren", "Og livet går"],
+[15658076, 1985, "Kirsten Og Søren", "Sig det som det er"],
+[1100833992, 1985, "Mænd I Blåt", "Helene Og Jeg"],
+[1100833982, 1985, "Mænd I Blåt", "Pigen Og Cyklen"],
+[1100834042, 1985, "Mænd I Blåt", "Vi Har Det"],
+[1021789, 1985, "Nanna", "Hold Ud"],
+[520393402, 1985, "Rock for Afrika", "Afrika"],
+[15380907, 1985, "TV-2", "Be Bab A Lu La"],
+[15314692, 1985, "TV-2", "Det Var Sommer"],
+[15380930, 1985, "TV-2", "Eventyr for Begyndere"],
+[15314695, 1985, "TV-2", "Hele Verden Fra Forstanden"],
+[15314676, 1985, "TV-2", "Hr. Og Fru Danmark"],
+[70535458, 1985, "TV-2", "Lanternen"],
+[15380923, 1985, "TV-2", "Rigtige Mænd"],
+[70535456, 1985, "TV-2", "Ræven Og Rønnebærrene"],
+[15380927, 1985, "TV-2", "Skanderborg Station"],
+[70535462, 1985, "TV-2", "Vil Du Danse Med Mig"],
+[39270171, 1985, "Tørfisk", "VLTJ"],
+[14906734, 1986, "Anne Linnet", "Barndommens Gade"],
+[1061718, 1986, "Gnags", "Danmark"],
+[1061722, 1986, "Gnags", "Sensommer På Strøget"],
+[14482578, 1986, "Kim Larsen Og Bellami", "Mig og Molly"],
+[15663165, 1986, "Michael Falch", "I et land uden høje bjerge"],
+[15663164, 1986, "Michael Falch", "Ud af mørket"],
+[23881091, 1986, "TRAX", "Du Er Fuld Af Løgn"],
+[15314689, 1986, "TV-2", "Evelyn"],
+[13300556, 1986, "Thomas Helmig", "Midnat I Europa"],
+[72253682, 1987, "Anne Linnet Band", "Cha Cha Cha"],
+[15422443, 1987, "Dieters Lieder", "Dig og mig"],
+[932188382, 1987, "Dorthe Kollo", "Sig Mig Hva' Du Ude På?"],
+[1061714, 1987, "Gnags", "Den Dejligste Morgen"],
+[13246623, 1987, "Gnags", "Elskende I Natten"],
+[3528822, 1987, "Lars H.U.G.", "? Er lykken så lunefuld"],
+[15654753, 1987, "Lars H.U.G.", "Dansevise"],
+[3528814, 1987, "Lars H.U.G.", "Elsker dig for evigt"],
+[3528669, 1987, "Lars H.U.G.", "Hvor går vi hen"],
+[3528663, 1987, "Lars H.U.G.", "Kvinde min"],
+[3528809, 1987, "Lars H.U.G.", "Kysser himlen farvel"],
+[3528811, 1987, "Lars H.U.G.", "Mon de kan reparere dig"],
+[3528649, 1987, "Lars H.U.G.", "Natsværmer"],
+[3528808, 1987, "Lars H.U.G.", "Når lygterne tændes"],
+[3528661, 1987, "Lars H.U.G.", "Skibet skal sejle i nat"],
+[63327570, 1987, "På Slaget 12", "Ude På Det Blå Ocean"],
+[144002060, 1987, "Sebastian", "Nana"],
+[144002058, 1987, "Sebastian", "Vårvise"],
+[71482117, 1987, "TV-2", "Bag Duggede Ruder"],
+[15380936, 1987, "TV-2", "Fri Som Fuglen"],
+[71482124, 1987, "TV-2", "Popmusikerens Vise"],
+[15380939, 1987, "TV-2", "Tidens Kvinder"],
+[13287542, 1987, "Thomas Helmig", "Dybt Inde I Mit Hjerte"],
+[13287539, 1987, "Thomas Helmig", "Ikke Hver Dag"],
+[13287538, 1987, "Thomas Helmig", "Kære Maskine"],
+[13287541, 1987, "Thomas Helmig", "Lille Pige"],
+[13287540, 1987, "Thomas Helmig", "Ulykkelige Hjerter"],
+[14894924, 1988, "Anne Linnet", "Forårsdag"],
+[13246770, 1988, "Anne Linnet", "Kærlighedens Farer"],
+[14894923, 1988, "Anne Linnet", "Tabt Mit Hjerte"],
+[14834246, 1988, "Anne Linnet", "Tusind stykker"],
+[23873541, 1988, "Henriette", "Det' Okay"],
+[13263745, 1988, "Johnny Madsen", "Færgemanden"],
+[13263744, 1988, "Johnny Madsen", "Stjernenat"],
+[13263759, 1988, "Johnny Madsen", "Udenfor Sæsonen"],
+[1082239, 1988, "Lis Sørensen", "Fri For At Drømme Om Dig"],
+[1083211, 1988, "Lis Sørensen", "Mine Øjne De Skal Se"],
+[1082235, 1988, "Lis Sørensen", "Morgensol"],
+[952282572, 1988, "Lulu", "Jeg Tror på Johnny B. Goode"],
+[500708772, 1988, "Mek Pek", "Pigen Og Trompeten"],
+[3060617, 1988, "Rocazino", "En For Alle"],
+[134952874, 1988, "Rugsted & Kreutzfeldt", "Endnu Et Efterår"],
+[71016179, 1988, "TV-2", "Alt Hvad Hun Ville Var At Danse"],
+[71016173, 1988, "TV-2", "Det Mørke Jylland"],
+[71016177, 1988, "TV-2", "Kys Det Nu"],
+[71016174, 1988, "TV-2", "Nærmest Lykkelig"],
+[13300547, 1988, "Thomas Helmig", "Dagen Efter Dagen Derpå"],
+[13300549, 1988, "Thomas Helmig", "Det Er Mig Der Står Herude Og Banker På"],
+[13300545, 1988, "Thomas Helmig", "Nu Hvor Du Har Brændt Mig Af"],
+[13300546, 1988, "Thomas Helmig", "Sirenesangen"],
+[7370336, 1988, "Thomas Helmig", "Undskyld"],
+[13300555, 1988, "Thomas Helmig", "Årene Går"],
+[13240121, 1989, "Alberte", "Du Elsker Bedre"],
+[13255349, 1989, "Alberte", "Fredes Sang"],
+[13240125, 1989, "Alberte", "Lyse Nætter"],
+[13261136, 1989, "Alberte", "Månebarn"],
+[5304291, 1989, "Alberte", "Ramt"],
+[13261134, 1989, "Alberte", "Tju Bang Chokolademand"],
+[13240113, 1989, "Alberte", "Tænder på et kys"],
+[4672286, 1989, "Anne Dorte Michelsen", "En lykkelig familie"],
+[4672285, 1989, "Anne Dorte Michelsen", "Før eller siden"],
+[4672289, 1989, "Anne Dorte Michelsen", "Ingen andre gør det"],
+[4672292, 1989, "Anne Dorte Michelsen", "Ingen er helt alene"],
+[3383550, 1989, "Anne Dorte Michelsen", "Jeg har lagt mine våben"],
+[4672287, 1989, "Anne Dorte Michelsen", "Min karriere som kvinde"],
+[11233958, 1989, "Anne Grete", "Skibe uden sejl"],
+[14834257, 1989, "Anne Linnet", "Mild, Lattermild og Gavmild"],
+[15077212, 1989, "Anne Linnet", "Smuk og Dejlig"],
+[15108937, 1989, "Anne Linnet", "Time og Dag og Uge"],
+[68459072, 1989, "Bamses Venner", "Ingen som dig"],
+[73021790, 1989, "Bamses Venner", "Jeg elsker kun dig"],
+[497158372, 1989, "Birthe Kjær", "Pas På Den Knaldrøde Gummibåd"],
+[497158262, 1989, "Birthe Kjær", "Sommer Og Sol"],
+[143891434, 1989, "Birthe Kjær", "Vi Maler Byen Rød"],
+[10427090, 1989, "Bjarne Liller", "Tænk hvis du var blevet noget andet"],
+[9831972, 1989, "Brødrene Olsen", "San Francisco"],
+[16591382, 1989, "C.V. Jørgensen", "Costa Del Sol"],
+[13260955, 1989, "C.V. Jørgensen", "Det Si'r Sig Selv"],
+[13264296, 1989, "C.V. Jørgensen", "Florafobi"],
+[13264299, 1989, "C.V. Jørgensen", "Skygger Af Skønhed"],
+[16591385, 1989, "C.V. Jørgensen", "Sæsonen er slut"],
+[84282927, 1989, "Danseorkestret", "Kom Tilbage Nu"],
+[84282941, 1989, "Danseorkestret", "Marianne"],
+[84282943, 1989, "Danseorkestret", "Regndans"],
+[84282929, 1989, "Danseorkestret", "Satellit"],
+[581153992, 1989, "Danser Med Drenge", "Er der nogen i himlen?"],
+[581213782, 1989, "Danser Med Drenge", "Hvorlænge vil du ydmyge dig?"],
+[15739942, 1989, "De Eneste To", "Jeg Har Ikke Lyst Til At Dø"],
+[6891568, 1989, "De Eneste To", "Morten"],
+[11266639, 1989, "De Gyldne Løver", "Hjemmebrænderiet"],
+[11266628, 1989, "De Nattergale", "Uha, da-da"],
+[13287593, 1989, "Dieters Lieder", "Dig & Mig"],
+[576655922, 1989, "Dodo & the Dodos", "Bambi På Glatis"],
+[576655892, 1989, "Dodo & the Dodos", "Gi Mig Hvad Du Har"],
+[576655992, 1989, "Dodo & the Dodos", "Giv Mig Skibene Tilbage"],
+[670368272, 1989, "Dodo & the Dodos", "Hvis det blir"],
+[576655932, 1989, "Dodo & the Dodos", "Lev Livet Nu"],
+[576655912, 1989, "Dodo & the Dodos", "Penge"],
+[576645272, 1989, "Dodo & the Dodos", "Pigen Med Det Røde Hår"],
+[572662652, 1989, "Dodo & the Dodos", "Sømand af Verden"],
+[576655902, 1989, "Dodo & the Dodos", "Vågner I Natten"],
+[15652546, 1989, "Doraz", "Savner en som dig"],
+[11266633, 1989, "Dorthe Kollo", "Gid du var i Skanderborg"],
+[10202617, 1989, "Dorthe Kollo", "Velkommen til verden"],
+[13460116, 1989, "Eddie Skoller", "Søndags BT"],
+[13318394, 1989, "Elisabeth", "En Sømand Som Dig"],
+[67520054, 1989, "Eva Madsen", "Mormors Kolonihavehus"],
+[67849242, 1989, "Eva Madsen", "Tryk På Knappen, Kurt"],
+[575330652, 1989, "Fenders", "Det’ løgn"],
+[90375887, 1989, "Frede Fup", "Kaj Og Stjernerne"],
+[1061726, 1989, "Gnags", "Dansende Blå Linealer"],
+[1061738, 1989, "Gnags", "Går Med Hunden Gennem Byen"],
+[1061753, 1989, "Gnags", "Kærester"],
+[1061744, 1989, "Gnags", "Lav Sol Over Århus"],
+[1061736, 1989, "Gnags", "Mr. Swing King"],
+[1061733, 1989, "Gnags", "Når Jeg Bli'r Gammel"],
+[633616052, 1989, "Gnags", "Når Robotterne Kommer"],
+[782856512, 1989, "Gnags", "Under Bøgen"],
+[1063467, 1989, "Gnags", "Vilde Kaniner"],
+[76450678, 1989, "Halberg - Larsen", "Magi I Luften"],
+[13263749, 1989, "Hobo-Ekspressen", "En At Bli' Som"],
+[70310236, 1989, "Hva' Snakker Du Om?", "Min Store Kærlighed"],
+[10028142, 1989, "Jens Brixtofte", "Video video"],
+[11266646, 1989, "Jodle Birge", "Rigtige Venner"],
+[13264277, 1989, "Johnny Madsen", "Griseriet På Bounty"],
+[13263741, 1989, "Johnny Madsen", "Æ Kør' O Æ Motorvej"],
+[10202734, 1989, "KLICHé", "Bag de røde bjerge"],
+[10202728, 1989, "KLICHé", "Militskvinder"],
+[10202736, 1989, "KLICHé", "Patrulje"],
+[17774703, 1989, "Kim Larsen", "1910"],
+[109702310, 1989, "Kim Larsen", "Blip-Båt"],
+[109702300, 1989, "Kim Larsen", "Dagen Før"],
+[17774696, 1989, "Kim Larsen", "Haveje"],
+[109702318, 1989, "Kim Larsen", "Køb Bananer"],
+[17774709, 1989, "Kim Larsen", "Midt om natten"],
+[17774695, 1989, "Kim Larsen", "Papirsklip"],
+[110007096, 1989, "Kim Larsen", "Rita"],
+[17774697, 1989, "Kim Larsen", "Rocco"],
+[17774694, 1989, "Kim Larsen", "Susan Himmelblå"],
+[110007100, 1989, "Kim Larsen", "Tarzan Mama Mia"],
+[17774698, 1989, "Kim Larsen", "Tik Tik"],
+[17774707, 1989, "Kim Larsen", "Volver Volver"],
+[16129890, 1989, "Kim Larsen Og Bellami", "De smukke unge mennesker"],
+[16129927, 1989, "Kim Larsen Og Bellami", "Den allersidste dans"],
+[16129884, 1989, "Kim Larsen Og Bellami", "Den første kærlighed"],
+[110007102, 1989, "Kim Larsen Og Bellami", "Familien skal i skoven"],
+[16129920, 1989, "Kim Larsen Og Bellami", "Flyvere i natten"],
+[14482577, 1989, "Kim Larsen Og Bellami", "Fru Sauterne"],
+[14482572, 1989, "Kim Larsen Og Bellami", "Jutlandia"],
+[14482583, 1989, "Kim Larsen Og Bellami", "Om lidt"],
+[16129923, 1989, "Kim Larsen Og Bellami", "Soldaterkammerat"],
+[16129886, 1989, "Kim Larsen Og Bellami", "Østerbro svømmehal"],
+[80727584, 1989, "Kirsten Og Søren", "Sku' du spørg' fra no'en"],
+[15658415, 1989, "Klaus Kjellerup", "Den gyldne middelvej"],
+[11219872, 1989, "Lars Lilholt Band", "Kald det kærlighed"],
+[13277193, 1989, "Lasse & Mathilde", "Fyn er fin"],
+[1060740, 1989, "Lis Sørensen", "100 Gange Til"],
+[143166822, 1989, "Lis Sørensen", "Bedre Tider"],
+[5399684, 1989, "Lis Sørensen", "Brændt"],
+[71153947, 1989, "Lis Sørensen", "Husk De Kys"],
+[3577207, 1989, "Lis Sørensen", "Indtil Dig Igen"],
+[3577206, 1989, "Lis Sørensen", "Tæt På Ækvator"],
+[143166816, 1989, "Lis Sørensen", "Uerstattelig"],
+[1060753, 1989, "Lis Sørensen", "Verden Er I Farver"],
+[82670502, 1989, "Love Shop", "En Nat Bliver Det Sommer"],
+[13264371, 1989, "Love Shop", "Fuck Min Højdeskræk"],
+[13243887, 1989, "MC Einar", "Arh Dér !"],
+[71386591, 1989, "Malurt", "Den Eneste I Verden"],
+[13261390, 1989, "Maria Montell", "Imens Hun Sang"],
+[13251829, 1989, "Maria Montell", "Jeg Er Her For Dig"],
+[13330912, 1989, "Maria Montell", "Kys Mig Op Til Himlen"],
+[145420410, 1989, "Michael Falch", "Gak Gak I Gågaden"],
+[15662760, 1989, "Michael Falch", "Sommer på vej"],
+[3575230, 1989, "Michael Hardinger", "Walk, Mand!!"],
+[13330554, 1989, "Moonjam", "Baby, Du Har Det"],
+[13300626, 1989, "Moonjam", "Bag De Blå Bjerge"],
+[13300627, 1989, "Moonjam", "Gennem Ild Og Vand"],
+[13330549, 1989, "Moonjam", "Midsommernat"],
+[1021751, 1989, "Nanna", "Buster"],
+[1021737, 1989, "Nanna", "Helst Om Kærlighed"],
+[13330778, 1989, "Nanna", "Hør Den Lille Stær"],
+[1021802, 1989, "Nanna", "Om Lidt Så Lægger Jeg Dig Ned"],
+[1021757, 1989, "Nanna", "Sammenhold Du"],
+[13330762, 1989, "Nanna", "Sur, Sur, Sur"],
+[73160358, 1989, "NewS", "1000 Kys"],
+[1081892, 1989, "NewS", "Alle Andre Si'r"],
+[3069497, 1989, "NewS", "Du Er"],
+[73160356, 1989, "NewS", "Helt Alene"],
+[1081902, 1989, "NewS", "Her Er Min Sang Til Dig"],
+[3573098, 1989, "NewS", "Jeg Elsker Dig"],
+[1081917, 1989, "NewS", "Sig Mig Hvem Du Elsker"],
+[1362641382, 1989, "Nikolaj & Piloterne", "Du Kan Svæve Rundt"],
+[73156528, 1989, "Nikolaj Christensen", "Du Står Stadig Der"],
+[15661810, 1989, "Nikolaj og Piloterne", "Du er min"],
+[614837512, 1989, "Paprika Steen", "Brug Dit Hjerte Som Telefon"],
+[456991582, 1989, "Peter Sommer", "Elskede At Drømme, Drømmer Om At Elske"],
+[13261051, 1989, "Poul Krebs", "Bjergene På Mols"],
+[670314492, 1989, "Poul Krebs", "Der Er Noget Ved Alting"],
+[13261062, 1989, "Poul Krebs", "Johnny Han Var Lige Ved At Blive Sindssyg"],
+[13301101, 1989, "Poul Krebs", "Morgendagens Tåber"],
+[13287514, 1989, "Poul Krebs", "Morrison, Dylan Og Elvis"],
+[13287517, 1989, "Poul Krebs", "Prinsessen Af Ålborg"],
+[13287515, 1989, "Poul Krebs", "Sådan Nogen Som Os"],
+[410405792, 1989, "På Slaget 12", "Hjem Til Århus"],
+[2795025, 1989, "Ray Dee Ohh", "Alt I Alt"],
+[2795016, 1989, "Ray Dee Ohh", "Brændende Læber"],
+[2795022, 1989, "Ray Dee Ohh", "Efterår"],
+[2795029, 1989, "Ray Dee Ohh", "Elskes Af Dig"],
+[2795021, 1989, "Ray Dee Ohh", "Jeg Vil La' Lyset Brænde"],
+[2795014, 1989, "Ray Dee Ohh", "Mandags-Stævnemøde"],
+[13243693, 1989, "Ray Dee Ohh", "Væk Mig"],
+[2162119, 1989, "Rocazino", "Elsk Mig I Nat"],
+[68749377, 1989, "Rocazino", "Jeg Savner Dig"],
+[2162120, 1989, "Rocazino", "Ridder Lykke"],
+[68749400, 1989, "Rocazino", "Timen Starter Nu"],
+[68749421, 1989, "Rocazino", "Unge Hjerter"],
+[15663833, 1989, "Rockers By Choice", "Engel"],
+[15663971, 1989, "Rugsted & Kreutzfeldt", "Ta' Med"],
+[3282403, 1989, "Sanne Salomonsen", "Den lille løgn"],
+[656118122, 1989, "Sanne Salomonsen", "Hjem"],
+[5362660, 1989, "Sanne Salomonsen", "Hvis Du Forstod"],
+[5362658, 1989, "Sanne Salomonsen", "Kærligheden Kalder"],
+[3282806, 1989, "Sanne Salomonsen", "Kød og blod"],
+[2863036, 1989, "Sanne Salomonsen", "Overgi?r Mig Langsomt"],
+[5362663, 1989, "Sanne Salomonsen", "Sæt fri"],
+[2863034, 1989, "Sanne Salomonsen", "Taxa"],
+[68641901, 1989, "Sanne Salomonsen", "Ud af mørket"],
+[5362659, 1989, "Sanne Salomonsen", "Uden Dig"],
+[5362591, 1989, "Sanne Salomonsen", "Vi gør det med hinanden"],
+[143817552, 1989, "Sebastian", "80'ernes Boheme"],
+[71529146, 1989, "Sebastian", "Du Er Ikke Alene"],
+[144143642, 1989, "Sebastian", "Fuld Af Nattens Stjerner"],
+[62773991, 1989, "Sebastian", "Måske Ku' Vi"],
+[143954426, 1989, "Sebastian", "Romeo"],
+[143954438, 1989, "Sebastian", "Stille Før Storm"],
+[686722732, 1989, "Shit & Chalou", "Smuk og dejlig"],
+[71576742, 1989, "Shu-bi-dua", "Askepot"],
+[71576739, 1989, "Shu-bi-dua", "Costa Kalundborg"],
+[23868961, 1989, "Shu-bi-dua", "Danmark"],
+[71576727, 1989, "Shu-bi-dua", "Den Røde Tråd"],
+[71576744, 1989, "Shu-bi-dua", "Folkevognen"],
+[23868751, 1989, "Shu-bi-dua", "Hvalborg"],
+[71576736, 1989, "Shu-bi-dua", "I Østen Stiger Olsen Op"],
+[71576734, 1989, "Shu-bi-dua", "Krig og Fred"],
+[71576733, 1989, "Shu-bi-dua", "Midsommersangen"],
+[71576735, 1989, "Shu-bi-dua", "Minus Til Plus"],
+[71576746, 1989, "Shu-bi-dua", "Sexchikane"],
+[71576737, 1989, "Shu-bi-dua", "Sorgenfri"],
+[71576714, 1989, "Shu-bi-dua", "Står På En Alpetop"],
+[71576722, 1989, "Shu-bi-dua", "Vuffeli-Vov"],
+[3149383, 1989, "Sneakers", "Johnny På Havet"],
+[74711059, 1989, "Sneakers", "Skt. Peders Engle"],
+[13261093, 1989, "Souvenirs", "Jeg Hader Susanne"],
+[13287647, 1989, "Souvenirs", "Jeg Troed' Du Var Hos Mikael"],
+[13264266, 1989, "Stig Møller", "Sikke'n Dejlig Dag"],
+[15407902, 1989, "Søs Fenger", "En Gammel Flamme"],
+[15400449, 1989, "Søs Fenger", "Gi' Mig En Elskovsnat"],
+[15400445, 1989, "Søs Fenger", "Holder Øje Med Dig"],
+[15407906, 1989, "Søs Fenger", "Hvor End Jeg Går Hen"],
+[15407909, 1989, "Søs Fenger", "Inderst Inde"],
+[15875581, 1989, "Søs Fenger", "Jeg holder øje med dig"],
+[71350591, 1989, "Søs Fenger", "Kun Et Kys Herfra"],
+[15664847, 1989, "TV-2", "De Første Kærester På Månen"],
+[15665415, 1989, "TV-2", "For dig ku' jeg gøre alting"],
+[15668849, 1989, "TV-2", "Kys bruden"],
+[79965734, 1989, "Teddy Edelmann", "Himmelhunden"],
+[4311659, 1989, "Thomas Helmig", "100 Dage"],
+[7370326, 1989, "Thomas Helmig", "Fed Lykke"],
+[1063074, 1989, "Thomas Helmig", "Giv Mig Din Mund"],
+[1063078, 1989, "Thomas Helmig", "Jeg Tager Imod"],
+[7370350, 1989, "Thomas Helmig", "Kys Mig"],
+[13330366, 1989, "Thomas Helmig", "Malaga"],
+[13330361, 1989, "Thomas Helmig", "Op og ned"],
+[15665358, 1989, "Tommy Seebach", "Copenhagen"],
+[14310795, 1989, "Tommy Seebach", "Du skælder mig hele tiden ud"],
+[15665363, 1989, "Tommy Seebach", "Du' det dejligste"],
+[15665034, 1989, "Tommy Seebach", "Krøller eller ej"],
+[15665049, 1989, "Torben Lendager", "Vi holder fest"],
+[931899512, 1989, "Trine & Moonlighters", "Danse i Måneskin"],
+[8124627, 1989, "Troels Trier", "Bøf med løg"],
+[2948232, 1989, "Tue West", "Hun Er Fri"],
+[73957053, 1989, "Tøsedrengene", "Bruge Og Bruges"],
+[74165030, 1989, "Tøsedrengene", "Drop Dine Løgne"],
+[73957022, 1989, "Tøsedrengene", "Pas På Dine Blå Øjne"],
+[73957267, 1989, "Tøsedrengene", "Sig Du Ka' Li' Mig"],
+[73957279, 1989, "Tøsedrengene", "Ud Under Åben Himmel"],
+[74165036, 1989, "Tøsedrengene", "Vi Var Engang Så Tæt"],
+[6305218, 1989, "VM Holdet", "Re-sepp-ten"],
+[15407799, 1989, "Voxpop", "Blå Mandag"],
+[82675460, 1990, "Alberte Winding", "Luna Er Et Andet Sted"],
+[15650499, 1990, "C.V. Jørgensen", "Elisabeth"],
+[13300633, 1990, "Moonjam", "Nu Tænder Vi Hinanden"],
+[3063860, 1990, "Poul Krebs", "Fri Som Et Forår"],
+[2795027, 1990, "Ray Dee Ohh", "Kys Mig Godnat"],
+[13243714, 1990, "Ray Dee Ohh", "Rør Mig"],
+[2795023, 1990, "Ray Dee Ohh", "Senorita Og Skæbnen"],
+[2795031, 1990, "Ray Dee Ohh", "Stille Strøm"],
+[13240114, 1991, "Alberte", "Chevy 56"],
+[1063469, 1991, "Gnags", "Lygtemandens Sang"],
+[76450684, 1991, "Halberg - Larsen", "Spiller Et Spil"],
+[417196232, 1991, "På Slaget 12", "Ta' kæresten i hånden"],
+[13243698, 1991, "Ray Dee Ohh", "I Dine Øjne"],
+[76450697, 1991, "Ray Dee Ohh", "Vred Ung Mand"],
+[71016182, 1991, "TV-2", "En Sommerdag For Alt For Længe Siden"],
+[71016184, 1991, "TV-2", "Godnat, Du"],
+[71016183, 1991, "TV-2", "Kalundborgbåden"],
+[13261037, 1992, "Bullerfnis", "Slabadubadelle"],
+[13240126, 1993, "Alberte", "Desperado"],
+[581213812, 1993, "Danser Med Drenge", "Aldrig undvære dig"],
+[582436432, 1993, "Danser Med Drenge", "Grib chancen"],
+[582436392, 1993, "Danser Med Drenge", "Kolde hjerter"],
+[10202737, 1993, "KLICHé", "Bravo Charlie"],
+[13330761, 1993, "Kim Larsen", "Elefantens Vuggevise"],
+[502072942, 1993, "Klaus & Servants", "øl, øl og mere øl"],
+[5399686, 1993, "Lis Sørensen", "Forvandling"],
+[5399681, 1993, "Lis Sørensen", "Under stjernerne et sted"],
+[71350594, 1993, "Søs Fenger", "Tivoli I Regnvejr"],
+[13264297, 1994, "C.V. Jørgensen", "Spildte bedrifter"],
+[13330514, 1994, "Johnny Madsen", "Fri Landing For Albatrosser"],
+[58843171, 1994, "Sweet Keld & The Hilda Hearts", "Det vil vi da blæse på"],
+[70779377, 1994, "TV-2", "Kærligheden Overvinder Alt"],
+[581153972, 1995, "Danser Med Drenge", "Læn dig tilbage"],
+[575678132, 1995, "De Nattergale", "Han ska' bare lige ha' det regnet ud"],
+[13331839, 1995, "Humleridderne", "Humletid"],
+[13331841, 1995, "Humleridderne", "Malerhjerne"],
+[33532701, 1995, "Kim Larsen", "De Blå Sirener"],
+[33532671, 1995, "Kim Larsen", "Tutta"],
+[33532531, 1995, "Kim Larsen", "Ud I Det Blå"],
+[5362669, 1995, "Lis Sørensen", "Du tænder lys"],
+[15668571, 1995, "TV-2", "Der går min klasselærer"],
+[15668851, 1995, "TV-2", "Kom lad os brokke os"],
+[15665417, 1995, "TV-2", "Randers Station"],
+[15664846, 1995, "TV-2", "Sporløs"],
+[84282937, 1996, "Danseorkestret", "Disko Dørmand"],
+[13330021, 1996, "Jacob Haugaard", "Hammer Hammer Fedt"],
+[71852923, 1996, "Lis Sørensen", "Lyngen Er Lilla"],
+[11266652, 1996, "Papkasseshow", "Kender du det"],
+[1061468, 1996, "Søs Fenger", "Jeg Vælger Min Egen Vej"],
+[15665194, 1996, "Tom & Jess", "Fy fy skamme skamme"],
+[13264231, 1996, "Østkyst Hustlers", "Han Får For Lidt"],
+[13264230, 1996, "Østkyst Hustlers", "Hustlerstil"],
+[4672293, 1997, "Anne Dorte Michelsen", "Kalder mig tilbage"],
+[4672288, 1997, "Anne Dorte Michelsen", "Magneter"],
+[8060745, 1997, "De Nattergale", "Roder lidt mæ' rytmeboxen"],
+[576557952, 1997, "Erik Grip", "Du Kom Med Alt Det Der Var Dig"],
+[15657276, 1997, "Ibens", "Solveig"],
+[13329922, 1997, "Jacob Haugaard", "Fikumdik"],
+[3017836, 1997, "Michael Falch", "Kære Vorherre"],
+[15400517, 1997, "Souvenirs", "Hannibal Og Jerry"],
+[71376100, 1997, "Steen Rasmussen", "Onkel Morfar"],
+[1417418732, 1998, "Bølle-Bob", "Bølle-Bob"],
+[1417418752, 1998, "Bølle-Bob", "Den Søde Pige"],
+[1417418712, 1998, "Bølle-Bob", "Ikke Rigtig Voksne"],
+[1417418812, 1998, "Bølle-Bob", "Smukke Sally"],
+[13301245, 1998, "Carlo and the Carlo Sisters", "Op På Fars Hat"],
+[737484, 1998, "Den Gale Pose", "Den dræbende joke"],
+[739328, 1998, "Den Gale Pose", "Spændt Op Til Lir"],
+[13330787, 1998, "Inside The Whale", "Hvor er Tiden Der Ta'r Os"],
+[15656920, 1998, "Keld Heick", "Vi skal gå hånd i hånd"],
+[71576724, 1998, "Shu-bi-dua", "Basuner Og Engle"],
+[23868951, 1998, "Shu-bi-dua", "Colour På Tossen"],
+[71576749, 1998, "Shu-bi-dua", "Danske Sild"],
+[71576748, 1998, "Shu-bi-dua", "Familien Kom Til Kaffe"],
+[71576721, 1998, "Shu-bi-dua", "Knald I låget"],
+[71576747, 1998, "Shu-bi-dua", "Kære Lone"],
+[71576716, 1998, "Shu-bi-dua", "Lulu Rocken Går"],
+[71576723, 1998, "Shu-bi-dua", "McArine"],
+[438877362, 1998, "Shu-bi-dua", "Nam Nam"],
+[71576717, 1998, "Shu-bi-dua", "Sagnet Om Regnormen Kurt og Arken I Parken"],
+[71576726, 1998, "Shu-bi-dua", "Sommergryder"],
+[71576715, 1998, "Shu-bi-dua", "Stærk Tobak"],
+[71576718, 1998, "Shu-bi-dua", "Tryk På"],
+[71576732, 1998, "Shu-bi-dua", "Ærmelunden"],
+[579794982, 1999, "Aalborg Teater", "Vent På Mig"],
+[13261166, 1999, "Alberte", "Brænder Sol"],
+[13261174, 1999, "Alberte", "På Ingen Måde"],
+[10233043, 1999, "Alberte Winding", "Min Klub Først"],
+[13793254, 1999, "Allan Olsen", "Selskabsmadonna"],
+[13793238, 1999, "Allan Olsen", "Vi lå jo i Herning"],
+[91045845, 1999, "Anders Frandsen", "Lige der hvor hjertet slår"],
+[4672294, 1999, "Anne Dorte Michelsen", "Når engle elsker"],
+[8931810, 1999, "Bamses Venner", "Kongens Have"],
+[8931818, 1999, "Bamses Venner", "Sammen vender vi strømmen"],
+[11220370, 1999, "Beepop", "Mangler dig nu"],
+[61914108, 1999, "Blå Øjne", "Dig & Mig"],
+[61914008, 1999, "Blå Øjne", "Hos Dig"],
+[61914107, 1999, "Blå Øjne", "Romeo"],
+[11266627, 1999, "Brixx", "Video video"],
+[9831978, 1999, "Brødrene Olsen", "Smuk som et stjerneskud"],
+[79996250, 1999, "Buzstop", "Casanova"],
+[81190496, 1999, "Buzstop", "Discolaps"],
+[79996240, 1999, "Buzstop", "Piccolo"],
+[16591397, 1999, "C.V. Jørgensen", "Bellevue"],
+[16591381, 1999, "C.V. Jørgensen", "Det blonde danske smil"],
+[68459042, 1999, "Cæsar", "Storkespringvandet"],
+[580264202, 1999, "Danseorkestret", "I Dag Er Du Min"],
+[581213842, 1999, "Danser Med Drenge", "Hey mr. Spåmand"],
+[581213792, 1999, "Danser Med Drenge", "Kære Lillesøster"],
+[10427123, 1999, "De Nattergale", "Tømrersangen"],
+[15675688, 1999, "Det Brune Punktum", "Jeg vil i seng med de fleste"],
+[15675696, 1999, "Det Brune Punktum", "Kom lad os gå"],
+[15675684, 1999, "Det Brune Punktum", "Vi skal ud i det blå"],
+[904254542, 1999, "Dodo & the Dodos", "Vi Gør Det Vi Kan Li"],
+[67520061, 1999, "Eva Madsen", "Friheden Flyver"],
+[11266648, 1999, "Fynsk Harmoniforvirring", "Lundeborghymnen"],
+[15653821, 1999, "G-Bach", "Skru volumen op"],
+[2300140335, 1999, "Ida Laurberg", "Jeg Ka' Rigtig Godt Li' Dig"],
+[10262285, 1999, "Innocent Blood", "Den første gang"],
+[61085377, 1999, "Karen Busck", "Hjertet Ser"],
+[110007120, 1999, "Kim Larsen", "Bell'Star"],
+[110007112, 1999, "Kim Larsen", "Hvileløse hjerte"],
+[16129936, 1999, "Kim Larsen", "Om hundrede år"],
+[16129935, 1999, "Kim Larsen", "Syd for Køge"],
+[38250161, 1999, "Kim Larsen", "Åh At Være En Høne"],
+[3106086, 1999, "Kim Larsen & Kjukken", "Jyllingevej"],
+[16482756, 1999, "Kim Larsen & Kjukken", "Tante Olgas briller"],
+[11219871, 1999, "Lars Lilholt Band", "Cafe måneskin"],
+[9911432, 1999, "Lars Lilholt Band", "Den hvide dværg"],
+[11219889, 1999, "Lars Lilholt Band", "Held & lykke"],
+[11219885, 1999, "Lars Lilholt Band", "Hvidsten Kro"],
+[11219887, 1999, "Lars Lilholt Band", "Jeg vil være stjerne"],
+[11219875, 1999, "Lars Lilholt Band", "Kong Pukkelrygs land"],
+[11219881, 1999, "Lars Lilholt Band", "Mikkel han var død"],
+[11219876, 1999, "Lars Lilholt Band", "Onkel Christian"],
+[1891918297, 1999, "Micky Skeel", "Tusind Stykker"],
+[67165701, 1999, "NewS", "Sagt mellem venner"],
+[15661799, 1999, "Nikolaj og Piloterne", "Kommer nok hjem"],
+[68641918, 1999, "Peter Frödin", "Vent på mig"],
+[13794981, 1999, "Povl Kjøller", "Cykelsang"],
+[10331393, 1999, "På Slaget 12", "Jeg elsker dig som vinden blæser"],
+[121952018, 1999, "Ritz", "Vi Venter En Baby"],
+[17170996, 1999, "Rollo", "Der står et billede af dig på mit bord"],
+[17170998, 1999, "Rollo", "Ved du hvad hun sagde?"],
+[143905166, 1999, "Sebastian", "Lola"],
+[352007061, 1999, "Sebastian", "Når Lyset Bryder Frem"],
+[23869351, 1999, "Shu-Bi-Dua", "Den Himmelblå"],
+[11266676, 1999, "Sirius", "Ka' du' ha' det rigtigt godt"],
+[3013576, 1999, "Sneakers", "Blindebuk"],
+[3013578, 1999, "Sneakers", "Efter Festen"],
+[3013575, 1999, "Sneakers", "Tag Med Mig"],
+[13287650, 1999, "Souvenirs", "13 02 46, Ven"],
+[63434255, 1999, "Souvenirs", "Han tog et nattog"],
+[16928949, 1999, "Starfuckers", "Sylvesters drøm"],
+[2947484, 1999, "Sys Bjerre", "Malene"],
+[12821115, 1999, "Sømændene", "Knalde Kalle"],
+[7370335, 1999, "Thomas Helmig", "Det Du Kan"],
+[4311662, 1999, "Thomas Helmig", "Din Røde Kjole"],
+[8124623, 1999, "Troels Trier", "Så' det forår igen"],
+[5723360, 1999, "Trussetyven", "Jeg er bar' så go'"],
+[2453847535, 1999, "URO", "Godthåbsvej"],
+[61928052, 1999, "Wafande", "Gi' Mig Et Smil"],
+[17171001, 2000, "Rollo", "Dyt I bamsen"],
+[17170999, 2000, "Rollo", "Fodformede Gekkosko"],
+[3282713, 2000, "Sanne Salomonsen", "Den jeg elsker"],
+[3282717, 2000, "Sanne Salomonsen", "Det er ikke du siger"],
+[3282726, 2000, "Sanne Salomonsen", "Jeg Ved Det Godt"],
+[66916930, 2000, "Spar 2", "Byens Bedste Bryster"],
+[60901152, 2000, "Super Sisters", "Så' Det Endelig Weekend"],
+[400483112, 2001, "Christian Brøns", "Du Kan Gøre Hvad Du Vil"],
+[400483102, 2001, "Christian Brøns", "Mød Dig Selv"],
+[400483142, 2001, "Christian Brøns", "Tilbage Hvor Vi Var"],
+[685676, 2001, "Den Gale Pose", "Definitionen af en stodder"],
+[685672, 2001, "Den Gale Pose", "Dér"],
+[685667, 2001, "Den Gale Pose", "København, København"],
+[1538482162, 2001, "L.O.C.", "Drik Din Hjerne Ud"],
+[63227909, 2001, "Laus Høybye", "Man Er Som Man Er"],
+[15664109, 2001, "Roben Og Knud", "Uranhjorten"],
+[575478032, 2001, "Roger And Over", "Volvo B18"],
+[3106099, 2002, "Kim Larsen & Kjukken", "Den allersidste dans"],
+[3106087, 2002, "Kim Larsen & Kjukken", "Dengang da jeg var lille"],
+[3106092, 2002, "Kim Larsen & Kjukken", "Flyvere i natten"],
+[3106096, 2002, "Kim Larsen & Kjukken", "Joanna"],
+[3106085, 2002, "Kim Larsen & Kjukken", "Langebro"],
+[3106091, 2002, "Kim Larsen & Kjukken", "Pianomand"],
+[2022643577, 2002, "Malk De Koijn", "Vi tager fuglen på dig"],
+[576657232, 2002, "Neighbours", "Alt Mellem Himmel Og Jord"],
+[576657302, 2002, "Neighbours", "Som Om Det Var I Går"],
+[3323224, 2002, "Nik & Jay", "Elsker Hende Mere"],
+[3323230, 2002, "Nik & Jay", "Lær Mig At Elske Dig"],
+[3323226, 2002, "Nik & Jay", "Nik Og Jay"],
+[3323228, 2002, "Nik & Jay", "Tag Mig Tilbage"],
+[61592468, 2002, "Søren Poppe", "Danmarks Drenge"],
+[13264653, 2003, "Anne Dorte Michelsen", "Snebaer Og Kastanjer"],
+[16591384, 2003, "C.V. Jørgensen", "Kaptajn Clutch & Hans Crew"],
+[581146912, 2003, "Danser Med Drenge", "En dejlig morgen"],
+[15656235, 2003, "Jokeren", "Havnen"],
+[15656232, 2003, "Jokeren", "Kvinde din"],
+[2243945937, 2003, "L.O.C.", "Undskyld"],
+[7437172, 2003, "Stig Rossen", "Vi Danser Rock Og Rul"],
+[913340792, 2003, "Suspekt", "Kinky Fætter"],
+[2948237, 2003, "Tue West", "En Sang Om Kærlighed"],
+[4252954, 2004, "Bikstok Røgsystem", "Cigar"],
+[4252953, 2004, "Bikstok Røgsystem", "DK's Koner"],
+[4252956, 2004, "Bikstok Røgsystem", "Penge På Græs"],
+[16993566, 2004, "Drengene fra Angora", "De skal have baghjul nede i touren"],
+[16993561, 2004, "Drengene fra Angora", "Kun minderne tilbage"],
+[15382394, 2004, "Juncker", "Mogens og Karen"],
+[58072191, 2004, "Kandis", "Lonnie Fra Berlin"],
+[584229902, 2004, "Nephew", "En Wannabe Darth Vader"],
+[584229862, 2004, "Nephew", "Superliga"],
+[15430698, 2004, "Niarn", "Dobbelt A"],
+[15430701, 2004, "Niarn", "Kommer Aldrig Igen"],
+[15430700, 2004, "Niarn", "Mit Liv Mine Regler"],
+[15430703, 2004, "Niarn", "Stikkersvin"],
+[3323352, 2004, "Nik & Jay", "En Dag Tilbage"],
+[3323361, 2004, "Nik & Jay", "Kan Du Høre Hende Synge"],
+[3323354, 2004, "Nik & Jay", "Lækker"],
+[3323360, 2004, "Nik & Jay", "Strip"],
+[13256664, 2004, "Peter Sommer", "Valby Bakke"],
+[14008169, 2004, "Rasmus Nøhr", "Det Glade Pizzabud"],
+[5104400, 2004, "Rasmus Nøhr", "Kysse under stjernerne"],
+[1751356, 2004, "Rent Mel", "Fuck Dig"],
+[1751415, 2004, "Rent Mel", "La Det Ligg"],
+[1751296, 2004, "Rent Mel", "Rent Mel Funk"],
+[1751342, 2004, "Rent Mel", "Ta' Det Af"],
+[15667689, 2004, "Søs Fenger", "Forelsket i København"],
+[67158606, 2005, "Anna David", "f**k Dig"],
+[591398152, 2005, "Bulldogg", "Knep Knep, Drik Drik, Hor Hor, Snif Snif"],
+[15431892, 2005, "Johnny Deluxe", "Det Du Gør"],
+[115734642, 2005, "Jokeren", "Godt Taget"],
+[115734654, 2005, "Jokeren", "Gravøl"],
+[3055978, 2005, "Magtens Korridorer", "Lorteparforhold"],
+[60793247, 2005, "Magtens Korridorer", "Nordhavn Station"],
+[60793243, 2005, "Magtens Korridorer", "Picnic"],
+[3055979, 2005, "Magtens Korridorer", "Pisser På Plakaten"],
+[13309714, 2005, "Marie Key Band", "Mormor"],
+[13430458, 2005, "Nephew", "Byens Hotel"],
+[7320926, 2005, "Troo.L.S", "Inden Det Er For Sent"],
+[7320930, 2005, "Troo.L.S", "Rolig"],
+[7320928, 2005, "Troo.L.S", "Standby"],
+[581213772, 2006, "Danser Med Drenge", "Gør vi det godt nok?"],
+[7511626, 2006, "Humleridderne", "Humle Bringer Hyggen"],
+[15431894, 2006, "Johnny Deluxe", "Drenge Som Mig"],
+[15430687, 2006, "Johnny Deluxe", "Drømmer Jeg"],
+[15430689, 2006, "Johnny Deluxe", "Elskovspony"],
+[15430686, 2006, "Johnny Deluxe", "Vi Vil Ha Mer'"],
+[572689192, 2006, "KNA Connected", "Fibs"],
+[576562582, 2006, "Kasper Spez", "Elefanten I Soveværelset"],
+[591398642, 2006, "Kasper Spez", "Pigen På Væggen"],
+[10028148, 2006, "Lecia", "Det' en hemlighed"],
+[60793258, 2006, "Magtens Korridorer", "Hestevise"],
+[584323712, 2006, "Nephew", "Igen & Igen &"],
+[584323722, 2006, "Nephew", "Mexico Ligger I Spanien"],
+[3322975, 2006, "Nik & Jay", "Boing!"],
+[3323135, 2006, "Nik & Jay", "Et Sidste Kys"],
+[3322977, 2006, "Nik & Jay", "I Love Ya"],
+[3322976, 2006, "Nik & Jay", "Når Et Lys Slukkes"],
+[3320876, 2006, "Nordstrøm", "Berlin"],
+[3320877, 2006, "Nordstrøm", "Du og jeg"],
+[579001, 2006, "Peter Sommer", "8-6-6-0"],
+[578994, 2006, "Peter Sommer", "Man Hamrer Løs På En Åben Dør"],
+[5503215, 2006, "Rasmus Nøhr", "Alderspræsident"],
+[528815081, 2006, "Rasmus Nøhr", "Et Kys Af Gangen"],
+[14008162, 2006, "Rasmus Nøhr", "Fra kæreste til grin"],
+[72048039, 2006, "Rasmus Nøhr", "Lige Nu & Lige Her"],
+[13816583, 2006, "Rasmus Nøhr", "Lige nu og lige her"],
+[72048037, 2006, "Rasmus Nøhr", "Pigerne I Køkkenet"],
+[72048034, 2006, "Rasmus Nøhr", "Retursekund"],
+[14008161, 2006, "Rasmus Nøhr", "Sommer i Europa"],
+[5638703, 2006, "Rasmus Nøhr", "Sød Musik"],
+[13240507, 2007, "Anne Linnet", "Jeg Ka' Ik' Sig' Nej Til Dig"],
+[56976741, 2007, "Aud Wilken", "Husker Du"],
+[600838132, 2007, "De Nattergale", "Folmers Polterabend"],
+[13343468, 2007, "Isam B", "I Danmark Er Jeg Født"],
+[60900647, 2007, "Jørgen Olsen", "Vi Elsker Bare Danske Piger"],
+[572563022, 2007, "Kolding", "Går I Seng Med Læreren"],
+[2947471, 2007, "Magtens Korridorer", "Drømmer"],
+[14165298, 2007, "Magtens Korridorer", "Imperiet Falder"],
+[14165299, 2007, "Magtens Korridorer", "Kom og Mærk"],
+[60793252, 2007, "Magtens Korridorer", "Pandora"],
+[2947470, 2007, "Magtens Korridorer", "Snot Og Ild"],
+[3015149, 2007, "Marwan", "Min Blok"],
+[61625231, 2007, "Natasja", "Fi er min"],
+[61625233, 2007, "Natasja", "Gi' mig Danmark tilbage"],
+[61625229, 2007, "Natasja", "Ildebrand i byen"],
+[61625232, 2007, "Natasja", "Op med ho'det"],
+[61625237, 2007, "Natasja", "Smuk og dejlig"],
+[584283172, 2007, "Nephew", "Hospital"],
+[457294742, 2007, "Stig Rossen", "Rigtige mænd"],
+[56976771, 2007, "Stig Rossen", "Så Nær Som Nu"],
+[913340832, 2007, "Suspekt", "Klam Fyr"],
+[913340822, 2007, "Suspekt", "Proletar"],
+[834679532, 2007, "USO", "Ingen Diskussion"],
+[11266642, 2007, "Østjysk Musikforsyning", "K.F.U.M. / K."],
+[52738061, 2008, "De Glade Sømænd", "Christianshavns Kanal"],
+[52738101, 2008, "De Glade Sømænd", "En Træt Gammel Dreng"],
+[15431169, 2008, "Hej Matematik", "Walkmand"],
+[3730064, 2008, "Joey Moe", "Sig Ja"],
+[16477751, 2008, "Johnny Deluxe", "Så Er Det Sommer"],
+[3730061, 2008, "Jokeren", "Gå Væk!"],
+[575657342, 2008, "Jørgen Olsen", "Fugle"],
+[15432037, 2008, "Kandis", "Det' Dit Navn / Ein Stern"],
+[572685442, 2008, "Kælling", "Med På Den Værste"],
+[14145812, 2008, "Medina", "Kun For Mig"],
+[519467572, 2008, "Natasja", "Dig Og Mig"],
+[15432012, 2008, "Niarn", "Jimmy og Maria"],
+[15661272, 2008, "Nik & Jay", "Endnu en"],
+[15661053, 2008, "Nik & Jay", "Kommer igen"],
+[572685512, 2008, "Sminkedukken", "Sminkedukke Sangen"],
+[3071404, 2008, "Sukkerchok", "Hvor Som Helst"],
+[2947481, 2008, "Sys Bjerre", "Kegle"],
+[670368842, 2008, "Torrpedorr", "Sol Over Gudhjem"],
+[61730726, 2008, "UFO Yepha", "Stille Og Roligt Knald På"],
+[672206732, 2009, "Ankerstjerne", "Tag Hvad Du Vil"],
+[61913995, 2009, "Anna David", "Tæt På"],
+[441316582, 2009, "Blak", "Nede Mette"],
+[117301764, 2009, "Blak", "Slem igen"],
+[61914017, 2009, "Blå Øjne", "Fiskene I Havet"],
+[61914115, 2009, "Blå Øjne", "Hvis Jeg Ku'"],
+[576654022, 2009, "Bring Det På", "Ring Til Politiet"],
+[14145965, 2009, "Burhan G", "Jeg Vil Ha' Dig For Mig Selv"],
+[14145966, 2009, "Burhan G", "Mest Ondt"],
+[14145968, 2009, "Burhan G", "Tættere På Himlen"],
+[2318978605, 2009, "Clemens", "Smil Du På"],
+[15431256, 2009, "De Glade Sømænd", "Drik"],
+[5119505, 2009, "Hampenberg", "Skub Til Taget"],
+[14175626, 2009, "Hej Matematik", "Party I Provinsen"],
+[591398792, 2009, "Hennesey", "Ta' En Bid"],
+[15546926, 2009, "KATO", "Sjus"],
+[1749439667, 2009, "KATO", "Solbriller"],
+[999480432, 2009, "KESI", "Blå Himmel"],
+[16565139, 2009, "KESI", "Ku Godt"],
+[101991147, 2009, "KESI", "Søvnløs"],
+[1401833542, 2009, "Kasper Nyemann", "Københavns Brunette"],
+[703610492, 2009, "Klumben", "Faxe Kondi"],
+[2224386847, 2009, "L.O.C.", "Frk. Escobar"],
+[764717282, 2009, "L.O.C.", "SGMD"],
+[71852909, 2009, "Lis Sørensen", "Fuld Af Nattens Stjerner"],
+[3732383, 2009, "Louise", "Jeg Snakker Med Mig Selv"],
+[4254886, 2009, "Magtens Korridorer", "Engle"],
+[14145815, 2009, "Medina", "Ensom"],
+[14268457, 2009, "Medina", "Kun For Dig"],
+[1776943197, 2009, "Medina", "Som Stjernerne"],
+[14145811, 2009, "Medina", "Velkommen Til Medina"],
+[15431268, 2009, "Medina", "Vi To"],
+[683418482, 2009, "Muri & Mario", "Hun Tog Min Guitar"],
+[683418472, 2009, "Muri & Mario", "Mambo"],
+[522182802, 2009, "Rasmus Seebach", "Engel"],
+[522182892, 2009, "Rasmus Seebach", "Natteravn"],
+[12220941, 2009, "Rasmus Thude", "Til Månen & Tilbage"],
+[572562392, 2009, "Sminkedukken", "Kysse Med Alle"],
+[17542687, 2009, "Specktors", "Lågsus"],
+[3071405, 2009, "Sukkerchok", "Det Det"],
+[4671446, 2009, "Søs Fenger", "Du er"],
+[11920191, 2009, "U$O", "Skru' Op!"],
+[683418852, 2009, "USO", "Supermayn i Lommen"],
+[100195020, 2009, "Vild Smith", "Det Ik Sket"],
+[78383212, 2009, "Vild Smith", "Gør Det Godt"],
+[78383204, 2009, "Vild Smith", "Vild Idag syg Imorgen"],
+[14145972, 2010, "Burhan G", "Søvnløs"],
+[10202726, 2010, "KLICHé", "Havets blå"],
+[576609832, 2010, "Kasper Nyemann", "Førsteprioritet"],
+[16928067, 2010, "Kim Larsen", "Kom igen"],
+[5362675, 2010, "Lis Sørensen", "Kærlighed kan heale"],
+[73284712, 2010, "Odense Assholes", "Tovepigen"],
+[136457162, 2010, "Peter Sommer", "Bort Fra Døren"],
+[8016235, 2010, "Richard Ragnvald", "Kære lille mormor"],
+[23868681, 2010, "Shu-Bi-Dua", "Sand-Hans"],
+[23869601, 2010, "Shu-Bi-Dua", "Ønskelisten"],
+[5305411, 2010, "Thomas Buttenschøn", "Dårlig Sex"],
+[15431271, 2010, "Thomas Holm", "IKEA"],
+[66981105, 2010, "Von Dü", "Familiepizza"]
+];
+
+const ERAS = [1960, 1970, 1980, 1990, 2000]; // music runs 1960-2010; '00'erne' includes 2010
+const COUNTS = [10, 15, 20, 30];
+const $ = id => document.getElementById(id);
+const audio = $('audio');
+const store = (k, v) => v === undefined ? JSON.parse(localStorage.getItem(k) || 'null') : localStorage.setItem(k, JSON.stringify(v));
+
+let cfg = Object.assign({ from: 1960, to: 2000, len: 5, count: 10 }, store('cfg'));
+let game = null;
+
+// ---------- settings ----------
+function chips(el, values, key, label) {
+  el.innerHTML = '';
+  for (const v of values) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (cfg[key] === v ? ' on' : '');
+    b.textContent = label(v);
+    b.onclick = () => {
+      cfg[key] = v;
+      if (cfg.from > cfg.to) cfg[key === 'from' ? 'to' : 'from'] = v; // keep the range valid
+      store('cfg', cfg); renderSettings();
+    };
+    el.append(b);
+  }
+}
+function pool() { return SONGS.filter(s => s[1] >= cfg.from && s[1] <= (cfg.to === 2000 ? 2010 : cfg.to + 9)); }
+function renderSettings() {
+  const dec = v => String(v).slice(2) + "'erne";
+  chips($('from'), ERAS, 'from', dec);
+  chips($('to'), ERAS, 'to', dec);
+  chips($('counts'), COUNTS, 'count', v => v);
+  $('len').value = cfg.len;
+  $('lenv').textContent = cfg.len + ' sek';
+  const heard = new Set(store('heard') || []);
+  const p = pool(), left = p.filter(s => !heard.has(s[0])).length;
+  $('poolinfo').textContent = `${left} nye sange tilbage af ${p.length}`;
+}
+$('len').oninput = e => { cfg.len = +e.target.value; store('cfg', cfg); renderSettings(); };
+
+// ---------- deezer ----------
+const cache = {};
+function track(id) {
+  // Deezer's API has no CORS headers, but supports JSONP.
+  return cache[id] ||= new Promise((ok, fail) => {
+    const cb = 'dz' + id + '_' + Date.now();
+    const s = document.createElement('script');
+    const t = setTimeout(() => { cleanup(); fail(new Error('timeout')); }, 8000);
+    const cleanup = () => { clearTimeout(t); delete window[cb]; s.remove(); };
+    window[cb] = d => { cleanup(); d && d.preview ? ok(d) : fail(new Error('no preview')); };
+    s.onerror = () => { cleanup(); fail(new Error('net')); };
+    s.src = `https://api.deezer.com/track/${id}?output=jsonp&callback=${cb}`;
+    document.head.append(s);
+  }).catch(e => { delete cache[id]; throw e; });
+}
+
+// ---------- game ----------
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const norm = t => t.toLowerCase().replace(/[^a-z0-9æøå]/g, '');
+
+function startGame() {
+  const p = pool();
+  if (p.length < 4) return;
+  // Never repeat: every heard song is remembered on this phone. Only once the whole
+  // pool is used up do heard songs come back (oldest-heard first).
+  const heard = store('heard') || [];
+  const pos = new Map(heard.map((id, i) => [id, i]));
+  const fresh = shuffle(p.filter(s => !pos.has(s[0])));
+  const old = p.filter(s => pos.has(s[0])).sort((a, b) => pos.get(a[0]) - pos.get(b[0]));
+  const order = [...fresh, ...old];
+  game = { pool: p, queue: order, n: Math.min(cfg.count, p.length), i: 0, score: 0, log: [] };
+  // Unlock audio inside the Start tap; later clips can then autoplay (iOS/Android rule).
+  audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  audio.play().catch(() => {});
+  show('s-game');
+  nextQuestion();
+}
+
+async function nextQuestion() {
+  if (game.i >= game.n) return endGame();
+  const q = { song: null, data: null, start: 0 };
+  game.q = q;
+  $('qn').textContent = `${game.i + 1}/${game.n}`;
+  $('sc').textContent = game.score;
+  $('prog').style.width = (game.i / game.n * 100) + '%';
+  $('opts').innerHTML = ''; $('opts').className = 'opts';
+  setHint('Henter sang…'); $('play').classList.add('busy'); ring(0);
+
+  // Take the next song that actually has a playable preview. Three misses in a row means
+  // Deezer is unreachable (offline, or opened inside an app that blocks the internet):
+  // stop and say so instead of burning through the whole pool.
+  let misses = 0;
+  while (game.queue.length && misses < 3) {
+    const s = game.queue.shift();
+    try { q.data = await track(s[0]); q.song = s; break; }
+    catch (e) { misses++; game.queue.push(s); }
+  }
+  if (game.q !== q) return;
+  if (!q.song) {
+    setHint('Kan ikke hente musikken. Tjek internettet – og åbn spillet via linket i Safari eller Chrome, ikke inde i en anden app.');
+    const b = document.createElement('button');
+    b.className = 'btn'; b.textContent = 'Prøv igen'; b.onclick = nextQuestion;
+    $('opts').append(b);
+    return;
+  }
+  if (game.queue[0]) track(game.queue[0][0]).catch(() => {}); // prefetch
+
+  audio.src = q.data.preview; audio.load();
+  // Previews are 30 s; start somewhere in the middle, away from silent intros/fade-outs.
+  q.start = 4 + Math.random() * Math.max(0, 22 - cfg.len);
+  q.plays = 0;
+
+  const t = norm(q.song[3]);
+  const others = shuffle(game.pool.filter(s => s !== q.song && norm(s[3]) !== t));
+  const opts = [q.song], seen = new Set([t]);
+  for (const s of others) { if (opts.length === 4) break; if (!seen.has(norm(s[3]))) { seen.add(norm(s[3])); opts.push(s); } }
+  for (const s of shuffle(opts)) {
+    const b = document.createElement('button');
+    b.className = 'opt'; b.textContent = s[3];
+    b.onclick = () => answer(s, b);
+    $('opts').append(b);
+  }
+  $('play').classList.remove('busy');
+  playClip();
+}
+
+let stopTimer = 0, raf = 0;
+function ring(f) { $('ringfg').style.strokeDashoffset = 440 * (1 - f); }
+function setHint(t) { $('hint').textContent = t; }
+function stopClip() { clearTimeout(stopTimer); cancelAnimationFrame(raf); audio.onplaying = null; audio.loop = false; audio.pause(); }
+
+function playClip() {
+  const q = game && game.q;
+  if (!q || !q.song || q.answered) return;
+  stopClip();
+  const go = () => {
+    audio.currentTime = q.start;
+    audio.play().catch(() => setHint('Tryk på ▶ for at høre klippet'));
+  };
+  audio.readyState >= 1 ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
+  // In the tap handler so iOS treats it as user-initiated playback.
+  if (audio.readyState < 1) audio.play().catch(() => {});
+  setHint('Lytter…');
+  audio.onplaying = () => {
+    if (audio.currentTime < q.start - 0.5) return;
+    const t0 = performance.now(), dur = cfg.len * 1000;
+    const tick = () => { const f = Math.min(1, (performance.now() - t0) / dur); ring(f); if (f < 1) raf = requestAnimationFrame(tick); };
+    tick();
+    stopTimer = setTimeout(() => { audio.pause(); ring(1); q.plays++; setHint('Hør igen eller vælg et svar'); }, dur);
+  };
+}
+$('play').onclick = playClip;
+
+function answer(s, btn) {
+  const q = game.q;
+  if (q.answered || !q.song) return;
+  q.answered = true;
+  stopClip();
+  const ok = s === q.song;
+  if (ok) game.score++;
+  game.log.push({ song: q.song, data: q.data, ok });
+  const heard = store('heard') || [];
+  store('heard', [...heard.filter(x => x !== q.song[0]), q.song[0]]);
+
+  $('opts').className = 'opts done';
+  btn.classList.add(ok ? 'right' : 'wrong');
+  for (const b of $('opts').children) b.disabled = true;
+  [...$('opts').children].find(b => b.textContent === q.song[3]).classList.add('right');
+
+  setTimeout(() => {
+    $('verdict').textContent = ok ? 'Rigtigt!' : 'Forkert';
+    $('verdict').className = 'verdict ' + (ok ? 'ok' : 'no');
+    setCover($('cover'), q.data, 'cover_xl');
+    $('rtitle').textContent = q.song[3];
+    $('rartist').textContent = q.song[2];
+    $('qn2').textContent = `${game.i + 1}/${game.n}`;
+    $('sc2').textContent = game.score;
+    show('s-reveal');
+    // Keep the song playing (looping) on the reveal screen until "Videre".
+    audio.loop = true; audio.currentTime = 0; audio.play().catch(() => {});
+  }, 700);
+}
+$('next').onclick = () => { stopClip(); game.i++; show('s-game'); nextQuestion(); };
+
+function endGame() {
+  stopClip();
+  $('final').textContent = `${game.score}/${game.log.length}`;
+  const r = game.score / Math.max(1, game.log.length);
+  $('finalmsg').textContent = r === 1 ? 'Perfekt! I er musikalske genier.' : r >= .7 ? 'Flot klaret!' : r >= .4 ? 'Ikke dårligt.' : 'Øv. Prøv igen!';
+  $('recap').innerHTML = '';
+  for (const l of game.log) {
+    const d = document.createElement('div'); d.className = 'li';
+    d.innerHTML = `<i></i><div><b></b><small></small></div><span class="m">${l.ok ? '✓' : '✗'}</span>`;
+    setCover(d.querySelector('i'), l.data, 'cover_small');
+    d.querySelector('b').textContent = l.song[3];
+    d.querySelector('small').textContent = l.song[2];
+    d.querySelector('.m').style.color = l.ok ? 'var(--ok)' : 'var(--bad)';
+    $('recap').append(d);
+  }
+  show('s-end');
+}
+
+// No cover on Deezer (empty md5_image) or a broken image: leave the black square.
+function setCover(el, d, size) {
+  el.style.backgroundImage = '';
+  const a = d.album || {};
+  if (!a.md5_image || !a[size]) return;
+  const img = new Image();
+  img.onload = () => { el.style.backgroundImage = `url("${a[size]}")`; };
+  img.src = a[size];
+}
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); scrollTo(0, 0); }
+$('go').onclick = startGame;
+$('again').onclick = () => { renderSettings(); show('s-start'); };
+$('quit').onclick = () => { stopClip(); game = null; renderSettings(); show('s-start'); };
+renderSettings();
+</script>
+</body>
+</html>
