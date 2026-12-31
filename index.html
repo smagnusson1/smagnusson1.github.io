@@ -83,25 +83,71 @@
   .li small{color:var(--dim)}
   .li .m{font-size:22px;font-weight:900}
   .spacer{flex:1}
+  [hidden]{display:none!important}
+  #s-start[data-mode=solo] .party-only,#s-start[data-mode=party] .solo-only{display:none!important}
+  .two{display:grid;gap:10px}
+  input.txt{width:100%;font:inherit;font-size:18px;font-weight:700;color:var(--txt);background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:14px 16px}
+  input.txt:focus{outline:none;border-color:var(--c1)}
+  input.codein{font-size:40px;letter-spacing:12px;text-align:center}
+  .err{color:#ff8a8e;font-weight:700;text-align:center;min-height:20px}
+  .status{text-align:center;font-weight:800;color:var(--dim)}
+  .codebox{text-align:center;background:var(--card);border-radius:20px;padding:18px}
+  .code{font-size:64px;font-weight:900;letter-spacing:10px;line-height:1.1;color:var(--c3)}
+  .pinfo{font-weight:800;color:var(--txt);min-height:22px;text-align:center}
+  .opts.sent .opt{opacity:.4}
+  .opts.sent .opt.picked{opacity:1;outline:4px solid #fff;outline-offset:-4px}
+  .board{display:flex;flex-direction:column;gap:6px;width:100%}
+  .brow{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:12px;padding:10px 14px;font-weight:800;text-align:left}
+  .brow .r{color:var(--dim);width:22px}.brow .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .brow.first .r{color:var(--c3)}.brow.me{outline:2px solid var(--c1)}
+  .brow .ok{color:var(--ok)}.brow .no{color:var(--bad)}
+  #s-reveal.party .cover{width:min(48vw,180px)}
 </style>
 </head>
 <body>
 <main>
   <!-- START -->
-  <section class="screen on" id="s-start">
-    <div><h1>Gæt<br><span>Sangen</span></h1><p>Danske hits. Én telefon, bliv enige, tryk.</p></div>
+  <section class="screen on" id="s-start" data-mode="solo">
+    <div><h1>Gæt<br><span>Sangen</span></h1><p>Hits fra 1960–2010. Spil på én telefon eller i party.</p></div>
+    <div class="box"><h2>Spilform</h2><div class="chips" id="modes"></div></div>
+    <div class="box party-only"><h2>Dit navn</h2><input class="txt" id="name" maxlength="16" autocomplete="nickname" placeholder="Skriv dit navn"></div>
     <div class="box"><h2>Fra</h2><div class="chips" id="from"></div><h2 style="margin-top:16px">Til og med</h2><div class="chips" id="to"></div></div>
+    <div class="box"><h2>Sprog</h2><div class="chips" id="langs"></div></div>
     <div class="box">
       <h2>Klip-længde</h2>
-      <div class="row"><input type="range" id="len" min="1" max="5" step="1"><span class="val" id="lenv"></span></div>
+      <div class="row"><input type="range" id="len" min="1" max="10" step="1"><span class="val" id="lenv"></span></div>
     </div>
     <div class="box">
       <h2>Antal sange</h2>
       <div class="chips" id="counts"></div>
     </div>
+    <div class="box party-only"><h2>Timer</h2><div class="chips" id="timers"></div></div>
     <div class="spacer"></div>
     <p id="poolinfo" style="text-align:center"></p>
-    <button class="btn" id="go">Start</button>
+    <p class="err" id="perr"></p>
+    <button class="btn solo-only" id="go">Start</button>
+    <div class="two party-only"><button class="btn" id="create">Opret party</button><button class="btn ghost" id="join">Join med kode</button></div>
+  </section>
+
+  <!-- JOIN -->
+  <section class="screen" id="s-join">
+    <div class="top"><button class="x" id="jback">← Tilbage</button><span></span><span></span></div>
+    <h1 style="font-size:38px">Join party</h1>
+    <div class="box"><h2>Party-kode</h2><input class="txt codein" id="codein" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000"></div>
+    <p class="err" id="jerr"></p>
+    <div class="spacer"></div>
+    <button class="btn" id="joingo">Join</button>
+  </section>
+
+  <!-- LOBBY -->
+  <section class="screen" id="s-lobby">
+    <div class="top"><button class="x" id="leave">✕ Forlad</button><span></span><span></span></div>
+    <div class="codebox"><p>Party-kode – del den med de andre</p><div class="code" id="code"></div></div>
+    <div class="box"><h2>Spillere</h2><div class="board" id="players"></div></div>
+    <div class="spacer"></div>
+    <p class="status" id="lstatus"></p>
+    <button class="btn ghost" id="ready">Klar</button>
+    <button class="btn" id="start" hidden>Start</button>
   </section>
 
   <!-- GAME -->
@@ -114,6 +160,7 @@
         <span class="tri"></span>
       </button>
       <div class="hint" id="hint"></div>
+      <div class="pinfo" id="pinfo"></div>
     </div>
     <div class="opts" id="opts"></div>
   </section>
@@ -126,7 +173,9 @@
       <div class="sub" id="sub"></div>
       <div class="cover" id="cover" role="img" aria-label="Albumcover"></div>
       <div><div class="song" id="rtitle"></div><div class="artist" id="rartist"></div></div>
+      <div class="board" id="board" hidden></div>
     </div>
+    <p class="status" id="rwait" hidden>Venter på at lederen går videre…</p>
     <div class="spacer"></div>
     <button class="btn ghost" id="pause">Pause musik</button>
     <button class="btn" id="next">Videre</button>
@@ -137,13 +186,14 @@
     <div class="big" id="final"></div>
     <p style="text-align:center;font-weight:700" id="finalmsg"></p>
     <div class="list" id="recap"></div>
+    <p class="status" id="ewait" hidden>Venter på lederen…</p>
     <button class="btn" id="again">Spil igen</button>
   </section>
 </main>
 <audio id="audio" preload="auto"></audio>
 
 <script>
-// [deezerId, year, artist, title]
+// [deezerId, year, artist, title, lang]; lang is omitted for Danish, 'en' for English
 const SONGS = [
 [515185112, 1960, "Katy Bødtger", "Det var en yndig tid"],
 [122976168, 1961, "Dario Campeotto", "Angelique"],
@@ -973,7 +1023,1651 @@ const SONGS = [
 [23869601, 2010, "Shu-Bi-Dua", "Ønskelisten"],
 [5305411, 2010, "Thomas Buttenschøn", "Dårlig Sex"],
 [15431271, 2010, "Thomas Holm", "IKEA"],
-[66981105, 2010, "Von Dü", "Familiepizza"]
+[66981105, 2010, "Von Dü", "Familiepizza"],
+[2800144, 1960, "Chubby Checker", "The Twist", "en"],
+[462975322, 1960, "Elvis Presley", "Are You Lonesome Tonight?", "en"],
+[1055390, 1960, "Elvis Presley", "It's Now or Never", "en"],
+[2171221, 1960, "Etta James", "A Sunday Kind Of Love", "en"],
+[2171223, 1960, "Etta James", "I Just Want To Make Love To You", "en"],
+[3230945, 1960, "Johnny Kidd & The Pirates", "Shakin' All Over", "en"],
+[7675271, 1960, "Roy Orbison", "Only the Lonely", "en"],
+[2800163, 1961, "Chubby Checker", "Let's Twist Again", "en"],
+[588249492, 1961, "Dinah Washington", "Mad About The Boy", "en"],
+[551383, 1961, "Elvis Presley", "Can't Help Falling In Love", "en"],
+[2231638, 1961, "Etta James", "Something's Got A Hold On Me", "en"],
+[7675276, 1961, "Roy Orbison", "Crying", "en"],
+[13157911, 1961, "The Tokens", "The Lion Sleeps Tonight", "en"],
+[75768709, 1962, "Bob Dylan", "Blowin' in the Wind", "en"],
+[595128, 1962, "Bobby Vinton", "Mr. Lonely", "en"],
+[71190943, 1962, "Sam Cooke", "Bring It On Home to Me", "en"],
+[119940706, 1962, "Sam Cooke", "Nothing Can Change This Love", "en"],
+[595121, 1963, "Bobby Vinton", "Blue Velvet", "en"],
+[3164733, 1963, "Gerry & The Pacemakers", "How Do You Do It?", "en"],
+[3164746, 1963, "Gerry & The Pacemakers", "You'll Never Walk Alone", "en"],
+[856630, 1963, "Johnny Cash", "Ring of Fire", "en"],
+[131743194, 1963, "Lesley Gore", "Sunshine, Lollipops And Rainbows", "en"],
+[2526078, 1963, "Martha Reeves & The Vandellas", "Heat Wave", "en"],
+[1787699537, 1963, "The Swinging Blue Jeans", "The Hippy Hippy Shake", "en"],
+[646290952, 1964, "Chuck Berry", "You Never Can Tell", "en"],
+[3164765, 1964, "Gerry & The Pacemakers", "Ferry Cross the Mersey", "en"],
+[1760966057, 1964, "Herman's Hermits", "I'm Into Something Good", "en"],
+[2486976, 1964, "Lulu And The Luvvers", "Shout", "en"],
+[1861004137, 1964, "Manfred Mann", "Do Wah Diddy Diddy", "en"],
+[78033230, 1964, "Roy Orbison", "Oh, Pretty Woman", "en"],
+[15275788, 1964, "Simon & Garfunkel", "The Sound of Silence", "en"],
+[855101742, 1964, "The Animals", "House Of The Rising Sun", "en"],
+[3786490962, 1964, "The Kinks", "You Really Got Me", "en"],
+[3785978932, 1964, "The Searchers", "Needles & Pins", "en"],
+[1182497, 1964, "The Supremes", "Baby Love", "en"],
+[538643262, 1964, "The Temptations", "My Girl", "en"],
+[59452511, 1965, "13th Floor Elevators", "Slip Inside This House", "en"],
+[1080849, 1965, "Andy Williams", "Moon River", "en"],
+[904774, 1965, "Aretha Franklin", "A Natural Woman", "en"],
+[2133614, 1965, "Aretha Franklin", "Chain of Fools", "en"],
+[904734, 1965, "Aretha Franklin", "I Never Loved a Man", "en"],
+[2133626, 1965, "Aretha Franklin", "I Say a Little Prayer", "en"],
+[904732, 1965, "Aretha Franklin", "Respect", "en"],
+[904784, 1965, "Aretha Franklin", "Think", "en"],
+[904748, 1965, "Aretha Franklin", "You Send Me", "en"],
+[6630762, 1965, "Arthur Conley", "Sweet Soul Music", "en"],
+[108312866, 1965, "B. J. Thomas", "Raindrops Keep Fallin' On My Head", "en"],
+[1137255, 1965, "Barry McGuire", "Eve Of Destruction", "en"],
+[139138803, 1965, "Bee Gees", "Massachusetts", "en"],
+[669891, 1965, "Ben E. King", "Come Closer to Me", "en"],
+[136710424, 1965, "Ben E. King", "Stand By Me", "en"],
+[7852118, 1965, "Betty Everett", "It's In The Kiss", "en"],
+[14477354, 1965, "Bob Dylan", "Like a Rolling Stone", "en"],
+[13167146, 1965, "Bob Dylan", "Mr. Tambourine Man", "en"],
+[15398875, 1965, "Bob Dylan", "The Times They Are A-Changin'", "en"],
+[3102672, 1965, "Bobbie Gentry", "Ode To Billie Joe", "en"],
+[2379855, 1965, "Bobby \"Boris\" Pickett", "Monster Mash", "en"],
+[3613860, 1965, "Bobby Darin", "Beyond the Sea", "en"],
+[691319, 1965, "Bobby Darin", "Splish Splash", "en"],
+[3402894, 1965, "Bobby Goldsboro", "Honey", "en"],
+[1175777, 1965, "Bobby Hebb", "Sunny", "en"],
+[13569038, 1965, "Bobby Vee", "Take Good Care Of My Baby", "en"],
+[595134, 1965, "Bobby Vinton", "I Love How You Love Me", "en"],
+[595136, 1965, "Bobby Vinton", "Sealed with a Kiss", "en"],
+[3586842, 1965, "Buffalo Springfield", "For What It's Worth", "en"],
+[3151773, 1965, "Canned Heat", "Going Up The Country", "en"],
+[3407566, 1965, "Canned Heat", "On The Road Again", "en"],
+[96466132, 1965, "Creedence Clearwater Revival", "Cotton Fields", "en"],
+[593438992, 1965, "Creedence Clearwater Revival", "Green River", "en"],
+[3981350, 1965, "Creedence Clearwater Revival", "I Heard It Through The Grapevine", "en"],
+[3590423, 1965, "Crosby, Stills & Nash", "Long Time Gone", "en"],
+[3590415, 1965, "Crosby, Stills & Nash", "Suite: Judy Blue Eyes", "en"],
+[12809306, 1965, "Darlene Love", "The Boy I'm Gonna Marry", "en"],
+[107465566, 1965, "David Bowie", "Space Oddity", "en"],
+[72398167, 1965, "Dean Martin", "Everybody Loves Somebody", "en"],
+[6800394, 1965, "Del Shannon", "Runaway", "en"],
+[3121420, 1965, "Dion", "Runaround Sue", "en"],
+[3121437, 1965, "Dion", "The Wanderer", "en"],
+[723120, 1965, "Dionne Warwick", "I'll Never Fall in Love Again", "en"],
+[723803, 1965, "Dionne Warwick", "Walk on By", "en"],
+[723666, 1965, "Dionne Warwick", "What the World Needs Now", "en"],
+[82698536, 1965, "Donovan", "Atlantis", "en"],
+[1124110, 1965, "Elton John", "Skyline Pigeon", "en"],
+[7675108, 1965, "Elvis Presley", "Devil in Disguise", "en"],
+[69149073, 1965, "Elvis Presley", "Hound Dog", "en"],
+[9809444, 1965, "Erma Franklin", "Piece of My Heart", "en"],
+[649747872, 1965, "Fontella Bass", "Rescue Me", "en"],
+[1582310, 1965, "Four Tops", "I Can't Help Myself", "en"],
+[71483067, 1965, "Frank Sinatra", "Fly Me To The Moon", "en"],
+[70835066, 1965, "Frank Sinatra", "My Way", "en"],
+[71483071, 1965, "Frank Sinatra", "Somethin' Stupid", "en"],
+[71483069, 1965, "Frank Sinatra", "Strangers In The Night", "en"],
+[725689, 1965, "Frankie Valli", "Can't Take My Eyes off You", "en"],
+[725620, 1965, "Frankie Valli & The Four Seasons", "Big Girls Don't Cry", "en"],
+[725616, 1965, "Frankie Valli & The Four Seasons", "Sherry", "en"],
+[3167218, 1965, "Glen Campbell", "Wichita Lineman", "en"],
+[3137538, 1965, "Grand Funk Railroad", "Some Kind Of Wonderful", "en"],
+[417842972, 1965, "Harry Nilsson", "Everybody's Talkin'", "en"],
+[3142367, 1965, "Ike and Tina Turner", "River Deep", "en"],
+[2680926, 1965, "Iron Butterfly", "In-A-Gadda-Da-Vida", "en"],
+[3499705, 1965, "Jackie DeShannon", "What The World Needs Now Is Love", "en"],
+[116860346, 1965, "Jackie Wilson", "Higher & Higher", "en"],
+[3243684, 1965, "Jay & The Americans", "Come A Little Bit Closer", "en"],
+[3243696, 1965, "Jay & The Americans", "This Magic Moment", "en"],
+[614593, 1965, "Jefferson Airplane", "White Rabbit", "en"],
+[4952889, 1965, "Jimi Hendrix", "All Along the Watchtower", "en"],
+[4952906, 1965, "Jimi Hendrix", "Foxey Lady", "en"],
+[4969003, 1965, "Jimi Hendrix", "Hey Joe", "en"],
+[4952963, 1965, "Jimi Hendrix", "Little Wing", "en"],
+[4952885, 1965, "Jimi Hendrix", "Purple Haze", "en"],
+[4952899, 1965, "Jimi Hendrix", "Voodoo Child", "en"],
+[75345170, 1965, "Johnny Cash", "I Walk the Line", "en"],
+[78670918, 1965, "Led Zeppelin", "Babe I'm Gonna Leave You", "en"],
+[78621534, 1965, "Led Zeppelin", "Good Times Bad Times", "en"],
+[78671033, 1965, "Led Zeppelin", "Ramble On", "en"],
+[78671026, 1965, "Led Zeppelin", "Whole Lotta Love", "en"],
+[107473746, 1965, "Love", "Alone Again Or", "en"],
+[1719429587, 1965, "Mel Carter", "You Can Count On Me", "en"],
+[3233484, 1965, "Merle Haggard & The Strangers", "Mama Tried", "en"],
+[4623125, 1965, "Music Explosion", "Little Bit O' Soul", "en"],
+[71323824, 1965, "Nancy Sinatra", "These Boots Are Made for Walkin'", "en"],
+[3158377, 1965, "Nat King Cole", "L-O-V-E", "en"],
+[529949701, 1965, "Neil Diamond", "Cracklin' Rosie", "en"],
+[80142286, 1965, "Neil Diamond", "Girl, You'll Be A Woman Soon", "en"],
+[673832662, 1965, "Norman Greenbaum", "Spirit In The Sky", "en"],
+[793226, 1965, "Otis Redding", "My Girl", "en"],
+[495824392, 1965, "Otis Redding", "the Dock of the Bay", "en"],
+[727540, 1965, "Percy Sledge", "When a Man Loves a Woman", "en"],
+[3906902, 1965, "Peter, Paul And Mary", "500 Miles", "en"],
+[116914280, 1965, "Pink Floyd", "See Emily Play", "en"],
+[109300764, 1965, "Procol Harum", "A Whiter Shade of Pale", "en"],
+[106066244, 1965, "Rick Nelson", "I Will Follow You", "en"],
+[14615239, 1965, "Roberta Flack", "The First Time Ever I Saw Your Face", "en"],
+[3568036, 1965, "Roy Orbison", "In Dreams", "en"],
+[687923, 1965, "Sam & Dave", "Hold On, I'm Comin'", "en"],
+[3923661, 1965, "Sam & Dave", "Soul Man", "en"],
+[119940688, 1965, "Sam Cooke", "Wonderful World", "en"],
+[693402662, 1965, "Sandie Shaw", "Puppet On A String", "en"],
+[77879620, 1965, "Santana", "Evil Ways", "en"],
+[1044571, 1965, "Skeeter Davis", "The End of the World", "en"],
+[534574, 1965, "Sly & The Family Stone", "Dance to the Music", "en"],
+[534505, 1965, "Sly & The Family Stone", "I Want to Take You Higher", "en"],
+[735788, 1965, "Sonny & Cher", "I Got You Babe", "en"],
+[761160, 1965, "Sonny & Cher", "The Beat Goes On", "en"],
+[1382508, 1965, "The Archies", "Sugar Sugar", "en"],
+[514437462, 1965, "The Band", "The Weight", "en"],
+[3091983, 1965, "The Beach Boys", "Barbara Ann", "en"],
+[3091969, 1965, "The Beach Boys", "Don't Worry Baby", "en"],
+[3091976, 1965, "The Beach Boys", "God Only Knows", "en"],
+[3091992, 1965, "The Beach Boys", "Good Vibrations", "en"],
+[3091972, 1965, "The Beach Boys", "Help Me, Rhonda", "en"],
+[3091964, 1965, "The Beach Boys", "I Get Around", "en"],
+[3091966, 1965, "The Beach Boys", "Surfin' U.S.A.", "en"],
+[3091978, 1965, "The Beach Boys", "Wouldn't It Be Nice", "en"],
+[116348602, 1965, "The Beatles", "A Hard Day's Night", "en"],
+[116348700, 1965, "The Beatles", "All My Loving", "en"],
+[116348626, 1965, "The Beatles", "All You Need Is Love", "en"],
+[116348192, 1965, "The Beatles", "Back In The U.S.S.R.", "en"],
+[116348438, 1965, "The Beatles", "Can't Buy Me Love", "en"],
+[116348452, 1965, "The Beatles", "Come Together", "en"],
+[116348614, 1965, "The Beatles", "Day Tripper", "en"],
+[116348334, 1965, "The Beatles", "Do You Want To Know A Secret", "en"],
+[116348606, 1965, "The Beatles", "Eight Days A Week", "en"],
+[116348622, 1965, "The Beatles", "Eleanor Rigby", "en"],
+[116348668, 1965, "The Beatles", "Get Back", "en"],
+[116348628, 1965, "The Beatles", "Hello, Goodbye", "en"],
+[116348610, 1965, "The Beatles", "Help!", "en"],
+[116348464, 1965, "The Beatles", "Here Comes The Sun", "en"],
+[116348632, 1965, "The Beatles", "Hey Jude", "en"],
+[116348314, 1965, "The Beatles", "I Saw Her Standing There", "en"],
+[116348598, 1965, "The Beatles", "I Want To Hold Your Hand", "en"],
+[116348462, 1965, "The Beatles", "I Want You", "en"],
+[116348592, 1965, "The Beatles", "Love Me Do", "en"],
+[116348674, 1965, "The Beatles", "Lucy In The Sky With Diamonds", "en"],
+[116348264, 1965, "The Beatles", "Michelle", "en"],
+[116348198, 1965, "The Beatles", "Ob-La-Di, Ob-La-Da", "en"],
+[116348326, 1965, "The Beatles", "Please Please Me", "en"],
+[116348110, 1965, "The Beatles", "Revolution", "en"],
+[116348596, 1965, "The Beatles", "She Loves You", "en"],
+[116348454, 1965, "The Beatles", "Something", "en"],
+[116348354, 1965, "The Beatles", "Ticket To Ride", "en"],
+[116348340, 1965, "The Beatles", "Twist And Shout", "en"],
+[116348204, 1965, "The Beatles", "While My Guitar Gently Weeps", "en"],
+[116348672, 1965, "The Beatles", "With A Little Help From My Friends", "en"],
+[116348724, 1965, "The Beatles", "Yellow Submarine", "en"],
+[116348612, 1965, "The Beatles", "Yesterday", "en"],
+[3864322, 1965, "The Bobby Fuller Four", "I Fought the Law", "en"],
+[1093255, 1965, "The Box Tops", "The Letter", "en"],
+[1016525, 1965, "The Byrds", "Eight Miles High", "en"],
+[1015090, 1965, "The Byrds", "Mr. Tambourine Man", "en"],
+[1015103, 1965, "The Byrds", "The Times They Are A-Changin'", "en"],
+[1013046, 1965, "The Byrds", "Turn! Turn! Turn!", "en"],
+[742211, 1965, "The Cascades", "Rhythm of the Rain", "en"],
+[12809347, 1965, "The Crystals", "Then He Kissed Me", "en"],
+[958892, 1965, "The Delfonics", "La-La Means I Love You", "en"],
+[3614124, 1965, "The Doors", "Break on Through", "en"],
+[4085211, 1965, "The Doors", "Hello, I Love You", "en"],
+[3614129, 1965, "The Doors", "Light My Fire", "en"],
+[3613546, 1965, "The Doors", "Love Me Two Times", "en"],
+[3613552, 1965, "The Doors", "People Are Strange", "en"],
+[3614136, 1965, "The Doors", "Touch Me", "en"],
+[7045523, 1965, "The Drifters", "Save the Last Dance for Me", "en"],
+[676880, 1965, "The Drifters", "Under the Boardwalk", "en"],
+[691219, 1965, "The Everly Brothers", "All I Have to Do Is Dream", "en"],
+[74494807, 1965, "The Everly Brothers", "I Kissed You", "en"],
+[691215, 1965, "The Everly Brothers", "Wake up Little Susie", "en"],
+[105515976, 1965, "The Isley Brothers", "It's Your Thing", "en"],
+[108321864, 1965, "The Isley Brothers", "Twist And Shout", "en"],
+[1601661, 1965, "The Kingsmen", "Louie Louie", "en"],
+[2321278, 1965, "The Mamas & The Papas", "California Dreamin'", "en"],
+[78102344, 1965, "The Marvelettes", "Forever", "en"],
+[1027618, 1965, "The McCoys", "Hang On Sloopy", "en"],
+[5093933, 1965, "The Monkees", "Daydream Believer", "en"],
+[764920, 1965, "The Monkees", "I'm a Believer", "en"],
+[13549167, 1965, "The Monkees", "Last Train to Clarksville", "en"],
+[468253402, 1965, "The Righteous Brothers", "Unchained Melody", "en"],
+[7677781, 1965, "The Rolling Stones", "Get Off Of My Cloud", "en"],
+[16702512, 1965, "The Rolling Stones", "Play With Fire", "en"],
+[7677778, 1965, "The Rolling Stones", "Satisfaction", "en"],
+[12809317, 1965, "The Ronettes", "Be My Baby", "en"],
+[108313196, 1965, "The Shirelles", "Will You Love Me Tomorrow", "en"],
+[7230320, 1965, "The Stooges", "1969", "en"],
+[7230321, 1965, "The Stooges", "I Wanna Be Your Dog", "en"],
+[1182507, 1965, "The Supremes", "Where Did Our Love Go", "en"],
+[4210322, 1965, "The Trashmen", "Surfin' Bird", "en"],
+[1467044, 1965, "The Turtles", "Elenore", "en"],
+[2043943, 1965, "The Turtles", "Happy Together", "en"],
+[136341550, 1965, "The Who", "My Generation", "en"],
+[68121349, 1965, "The Yardbirds", "For Your Love", "en"],
+[13021755, 1965, "The Yardbirds", "Heart Full Of Soul", "en"],
+[742102, 1965, "The Young Rascals", "Good Lovin'", "en"],
+[549298232, 1965, "Tom Jones", "It's Not Unusual", "en"],
+[14619486, 1965, "Tommy James & The Shondells", "Crimson & Clover", "en"],
+[743098, 1965, "Tommy James & The Shondells", "Mony Mony", "en"],
+[688931, 1965, "Wilson Pickett", "Mustang Sally", "en"],
+[392461892, 1965, "Zager & Evans", "In the Year 2525", "en"],
+[2950821, 1966, "? and The Mysterians", "96 Tears", "en"],
+[14926547, 1966, "Donovan", "Mellow Yellow", "en"],
+[959903, 1966, "Harry Belafonte", "Jump in the Line", "en"],
+[570650, 1966, "Jefferson Airplane", "Somebody to Love", "en"],
+[735478, 1966, "Mel Tormé", "Comin' Home Baby", "en"],
+[1030721, 1966, "The Chambers Brothers", "Time Has Come Today", "en"],
+[3238869, 1966, "The Hollies", "Bus Stop", "en"],
+[119828116, 1966, "The Isley Brothers", "This Old Heart Of Mine", "en"],
+[3786491532, 1966, "The Kinks", "Sunny Afternoon", "en"],
+[970192, 1966, "The Lovin' Spoonful", "Daydream", "en"],
+[970592, 1966, "The Lovin' Spoonful", "Do You Believe in Magic?", "en"],
+[629884, 1966, "The Lovin' Spoonful", "Summer in the City", "en"],
+[9956025, 1966, "The Rolling Stones", "Mother's Little Helper", "en"],
+[7818900, 1966, "The Rolling Stones", "Paint It, Black", "en"],
+[3170675, 1966, "The Seekers", "Georgy Girl", "en"],
+[2416698215, 1966, "The Spencer Davis Group", "Gimme Some Lovin'", "en"],
+[540189172, 1966, "The Supremes", "You Can't Hurry Love", "en"],
+[350027641, 1967, "Bee Gees", "To Love Somebody", "en"],
+[2265589, 1967, "Cream", "Sunshine Of Your Love", "en"],
+[90265961, 1967, "Four Tops", "Reach Out I'll Be There", "en"],
+[646327092, 1967, "Marvin Gaye", "Ain't No Mountain High Enough", "en"],
+[722589, 1967, "Otis Redding", "These Arms of Mine", "en"],
+[678027, 1967, "The Electric Prunes", "I Had Too Much to Dream", "en"],
+[3239860, 1967, "The Hollies", "Carrie Anne", "en"],
+[3802993412, 1967, "The Kinks", "Waterloo Sunset", "en"],
+[366450991, 1967, "The Moody Blues", "Nights In White Satin", "en"],
+[9938450, 1967, "The Rolling Stones", "Let's Spend The Night Together", "en"],
+[9938452, 1967, "The Rolling Stones", "Ruby Tuesday", "en"],
+[7677799, 1967, "The Rolling Stones", "She's A Rainbow", "en"],
+[61292500, 1967, "The Velvet Underground", "I'm Waiting For The Man", "en"],
+[3476207771, 1967, "Van Morrison", "Brown Eyed Girl", "en"],
+[7523851, 1968, "Bee Gees", "I Started A Joke", "en"],
+[139138567, 1968, "Bee Gees", "I've Gotta Get A Message To You", "en"],
+[350027661, 1968, "Bee Gees", "Words", "en"],
+[15613151, 1968, "Big Brother & The Holding Company", "Piece of My Heart", "en"],
+[2114431, 1968, "Blue Cheer", "Summertime Blues", "en"],
+[2533768, 1968, "Cream", "White Room", "en"],
+[96821718, 1968, "Creedence Clearwater Revival", "I Put A Spell On You", "en"],
+[588240622, 1968, "Diana Ross & The Supremes", "Love Child", "en"],
+[585614, 1968, "Gary Puckett And The Union Gap", "Lady Willpower", "en"],
+[585613, 1968, "Gary Puckett And The Union Gap", "Young Girl", "en"],
+[548862472, 1968, "Joe Cocker", "With A Little Help From My Friends", "en"],
+[624783, 1968, "Simon & Garfunkel", "Mrs. Robinson", "en"],
+[540201372, 1968, "Steppenwolf", "Magic Carpet Ride", "en"],
+[6821064, 1968, "Stevie Wonder", "For Once In My Life", "en"],
+[15414179, 1968, "The Foundations", "Build Me Up Buttercup", "en"],
+[16702522, 1968, "The Rolling Stones", "Jumpin' Jack Flash", "en"],
+[9956068, 1968, "The Rolling Stones", "Street Fighting Man", "en"],
+[9956063, 1968, "The Rolling Stones", "Sympathy For The Devil", "en"],
+[593439072, 1969, "Creedence Clearwater Revival", "Bad Moon Rising", "en"],
+[96466128, 1969, "Creedence Clearwater Revival", "Down On The Corner", "en"],
+[96466138, 1969, "Creedence Clearwater Revival", "Fortunate Son", "en"],
+[84282505, 1969, "Creedence Clearwater Revival", "Proud Mary", "en"],
+[724607, 1969, "Eddie Floyd", "Knock on Wood", "en"],
+[7675110, 1969, "Elvis Presley", "In the Ghetto", "en"],
+[1055776, 1969, "Elvis Presley", "Suspicious Minds", "en"],
+[145434430, 1969, "Neil Diamond", "Sweet Caroline", "en"],
+[13174769, 1969, "Simon & Garfunkel", "The Boxer", "en"],
+[9914834, 1969, "The Rolling Stones", "Gimme Shelter", "en"],
+[16702525, 1969, "The Rolling Stones", "Honky Tonk Women", "en"],
+[9914842, 1969, "The Rolling Stones", "You Can't Always Get What You Want", "en"],
+[539193232, 1970, "Carpenters", "Close To You", "en"],
+[70751434, 1970, "Christie", "Yellow River", "en"],
+[86391911, 1970, "Creedence Clearwater Revival", "Have You Ever Seen The Rain", "en"],
+[10101850, 1970, "Derek & The Dominos", "Layla", "en"],
+[929222, 1970, "Free", "All Right Now", "en"],
+[920082, 1970, "Jackson 5", "ABC", "en"],
+[4188290, 1970, "Jackson 5", "I'll Be There", "en"],
+[1040913, 1970, "Janis Joplin", "Cry Baby", "en"],
+[1040945, 1970, "Janis Joplin", "Me and Bobby McGee", "en"],
+[531859, 1970, "Lynn Anderson", "Rose Garden", "en"],
+[81001890, 1970, "Santana", "Black Magic Woman", "en"],
+[3788403772, 1970, "The Kinks", "Lola", "en"],
+[528345241, 1970, "The Spinners", "It's A Shame", "en"],
+[1157032882, 1970, "Yusuf / Cat Stevens", "Father And Son", "en"],
+[97095572, 1971, "Al Green", "Let's Stay Together", "en"],
+[2312047, 1971, "Bill Withers", "Ain't No Sunshine", "en"],
+[119819698, 1971, "Carole King", "I Feel the Earth Move", "en"],
+[119819702, 1971, "Carole King", "It's Too Late", "en"],
+[119819710, 1971, "Carole King", "You've Got a Friend", "en"],
+[1151503, 1971, "Elton John", "Tiny Dancer", "en"],
+[717104332, 1971, "Harry Nilsson", "Without You", "en"],
+[3105318, 1971, "Jethro Tull", "Aqualung", "en"],
+[966623, 1971, "Melanie", "Brand New Key", "en"],
+[538641872, 1971, "Rod Stewart", "Maggie May", "en"],
+[549579, 1971, "Sly & The Family Stone", "Family Affair", "en"],
+[4125582, 1971, "The Rolling Stones", "Brown Sugar", "en"],
+[100914862, 1971, "The Rolling Stones", "Wild Horses", "en"],
+[2121805, 1971, "The Who", "Baba O'Riley", "en"],
+[2121813, 1971, "The Who", "Won't Get Fooled Again", "en"],
+[549298332, 1971, "Tom Jones", "She's A Lady", "en"],
+[5404469, 1972, "Albert Hammond", "It Never Rains in Southern California", "en"],
+[82321678, 1972, "Billy Paul", "Me and Mrs. Jones", "en"],
+[112662184, 1972, "Electric Light Orchestra", "Mr. Blue Sky", "en"],
+[1144863, 1972, "Elton John", "Rocket Man", "en"],
+[6917710, 1972, "Looking Glass", "Brandy", "en"],
+[97081740, 1972, "Lou Reed", "Perfect Day", "en"],
+[97081744, 1972, "Lou Reed", "Walk On the Wild Side", "en"],
+[1132887, 1972, "Mac Davis", "Baby Don't Get Hooked on Me", "en"],
+[13149413, 1972, "Mott The Hoople", "All the Young Dudes", "en"],
+[1577612, 1972, "Stealers Wheel", "Stuck In The Middle With You", "en"],
+[596034702, 1972, "Stevie Wonder", "Superstition", "en"],
+[596034712, 1972, "Stevie Wonder", "You Are The Sunshine Of My Life", "en"],
+[13183927, 1972, "The O'Jays", "Back Stabbers", "en"],
+[13183903, 1972, "The O'Jays", "Love Train", "en"],
+[14333215, 1973, "Billy Joel", "Piano Man", "en"],
+[75768727, 1973, "Bob Dylan", "Knockin' On Heaven's Door", "en"],
+[849363, 1973, "Charlie Rich", "The Most Beautiful Girl", "en"],
+[90556565, 1973, "Gladys Knight & The Pips", "Midnight Train to Georgia", "en"],
+[646290872, 1973, "Kool & The Gang", "Jungle Boogie", "en"],
+[1559717, 1973, "Lynyrd Skynyrd", "Free Bird", "en"],
+[392284592, 1973, "Redbone", "Come and Get Your Love", "en"],
+[3358791, 1973, "The Hollies", "The Air That I Breathe", "en"],
+[106115758, 1973, "The Hues Corporation", "Rock the Boat", "en"],
+[2124880, 1973, "The Rolling Stones", "Angie", "en"],
+[1028625, 1973, "The Three Degrees", "When Will I See You Again", "en"],
+[548250, 1974, "Barry Manilow", "Mandy", "en"],
+[575086742, 1974, "Barry White", "Can't Get Enough Of Your Love, Babe", "en"],
+[15273580, 1974, "Billy Swan", "I Can Help", "en"],
+[24949681, 1974, "Lynyrd Skynyrd", "Sweet Home Alabama", "en"],
+[4832638, 1974, "Pilot", "Magic", "en"],
+[1353054752, 1974, "Terry Jacks", "Seasons in the Sun", "en"],
+[13188360, 1974, "The Partridge Family", "I Think I Love You", "en"],
+[1581601, 1975, "10cc", "I'm Not In Love", "en"],
+[13530467, 1975, "A Taste Of Honey", "Boogie Oogie Oogie", "en"],
+[2431707315, 1975, "Aerosmith", "Dream On", "en"],
+[2061076857, 1975, "Aerosmith", "Sweet Emotion", "en"],
+[2061077777, 1975, "Aerosmith", "Walk This Way", "en"],
+[140302333, 1975, "Al Green", "Tired of Being Alone", "en"],
+[3100130, 1975, "Al Stewart", "Year of the Cat", "en"],
+[768443, 1975, "Alice Cooper", "No More Mr. Nice Guy", "en"],
+[730866, 1975, "Alice Cooper", "School's Out", "en"],
+[727720, 1975, "America", "A Horse with No Name", "en"],
+[727762, 1975, "America", "Sister Golden Hair", "en"],
+[1234243782, 1975, "Aretha Franklin", "Until You Come Back to Me", "en"],
+[2447245, 1975, "Bachman-Turner Overdrive", "You Ain't Seen Nothing Yet", "en"],
+[97640852, 1975, "Bad Company", "Feel like Makin' Love", "en"],
+[626294, 1975, "Barbra Streisand", "The Way We Were", "en"],
+[598766, 1975, "Bay City Rollers", "Bye Bye Baby", "en"],
+[559346, 1975, "Bay City Rollers", "Saturday Night", "en"],
+[139138745, 1975, "Bee Gees", "Jive Talkin'", "en"],
+[6071038, 1975, "Billy Ocean", "Love Really Hurts Without You", "en"],
+[15740554, 1975, "Blue Öyster Cult", "Godzilla", "en"],
+[15347259, 1975, "Bob Dylan", "Hurricane", "en"],
+[15188933, 1975, "Bob Dylan", "Tangled up in Blue", "en"],
+[4136793741, 1975, "Bob Seger & The Silver Bullet Band", "Old Time Rock & Roll", "en"],
+[3402312, 1975, "Bob Welch", "Sentimental Lady", "en"],
+[1627634952, 1975, "Bobby Caldwell", "What You Won't Do for Love", "en"],
+[563391, 1975, "Boz Scaggs", "Lowdown", "en"],
+[675098, 1975, "Bread", "Everything I Own", "en"],
+[675110, 1975, "Bread", "If", "en"],
+[675164, 1975, "Bread", "Lost Without Your Love", "en"],
+[675093, 1975, "Bread", "Make It with You", "en"],
+[132635408, 1975, "Bruce Springsteen", "Born to Run", "en"],
+[15177141, 1975, "Bruce Springsteen", "Hungry Heart", "en"],
+[720737, 1975, "Candi Staton", "Young Hearts Run Free", "en"],
+[723124, 1975, "Carly Simon", "You Belong to Me", "en"],
+[766109, 1975, "Carly Simon", "You're So Vain", "en"],
+[529915761, 1975, "Carpenters", "Please Mr. Postman", "en"],
+[104760756, 1975, "Cheap Trick", "I Want You to Want Me", "en"],
+[611308, 1975, "Cheap Trick", "Surrender", "en"],
+[689479, 1975, "Chic", "Good Times", "en"],
+[69863389, 1975, "Chic", "I Want Your Love", "en"],
+[3616306, 1975, "Chicago", "If You Leave Me Now", "en"],
+[112839944, 1975, "Creedence Clearwater Revival", "Who'll Stop The Rain", "en"],
+[2311289, 1975, "Daryl Hall & John Oates", "Sara Smile", "en"],
+[4288127, 1975, "Daryl Hall & John Oates", "She's Gone", "en"],
+[461043312, 1975, "David Bowie", "\"Heroes\"", "en"],
+[107474516, 1975, "David Bowie", "Changes", "en"],
+[107474522, 1975, "David Bowie", "Life on Mars?", "en"],
+[141819823, 1975, "David Bowie", "Rebel Rebel", "en"],
+[107471926, 1975, "David Bowie", "Starman", "en"],
+[2481955, 1975, "David Essex", "Rock On", "en"],
+[4962221, 1975, "David Gates", "Goodbye Girl", "en"],
+[114422258, 1975, "Dolly Parton", "Here You Come Again", "en"],
+[114422238, 1975, "Dolly Parton", "Jolene", "en"],
+[3156285, 1975, "Don McLean", "American Pie", "en"],
+[846353, 1975, "Donny Hathaway", "A Song for You", "en"],
+[3444581, 1975, "Dr. Hook", "When You're In Love With A Beautiful Woman", "en"],
+[426703682, 1975, "Eagles", "Hotel California", "en"],
+[426703702, 1975, "Eagles", "Life in the Fast Lane", "en"],
+[68094695, 1975, "Eagles", "Take It Easy", "en"],
+[487484172, 1975, "Earth, Wind & Fire", "After the Love Has Gone", "en"],
+[27533081, 1975, "Earth, Wind & Fire", "Boogie Wonderland", "en"],
+[13816433, 1975, "Electric Light Orchestra", "Don't Bring Me Down", "en"],
+[13816420, 1975, "Electric Light Orchestra", "Evil Woman", "en"],
+[13816436, 1975, "Electric Light Orchestra", "Last Train to London", "en"],
+[75859735, 1975, "Elton John", "Bennie And The Jets", "en"],
+[75859736, 1975, "Elton John", "Goodbye Yellow Brick Road", "en"],
+[880181, 1975, "Elton John", "Your Song", "en"],
+[129231820, 1975, "Elvis Presley", "Always On My Mind", "en"],
+[129231818, 1975, "Elvis Presley", "Burning Love", "en"],
+[391680222, 1975, "Eric Carmen", "All By Myself", "en"],
+[1069077, 1975, "Exile", "Kiss You All Over", "en"],
+[3858835, 1975, "Faces", "Ooh La La", "en"],
+[63480989, 1975, "Fleetwood Mac", "Don't Stop", "en"],
+[63480987, 1975, "Fleetwood Mac", "Dreams", "en"],
+[63480990, 1975, "Fleetwood Mac", "Go Your Own Way", "en"],
+[63480992, 1975, "Fleetwood Mac", "The Chain", "en"],
+[3821960, 1975, "Gary Wright", "Dream Weaver", "en"],
+[3821955, 1975, "Gary Wright", "Love Is Alive", "en"],
+[84791527, 1975, "George Harrison", "My Sweet Lord", "en"],
+[124563036, 1975, "George McCrae", "Rock Your Baby", "en"],
+[3822150, 1975, "Gordon Lightfoot", "The Wreck of the Edmund Fitzgerald", "en"],
+[4118799, 1975, "Harry Chapin", "Cat's in the Cradle", "en"],
+[3127720, 1975, "Heart", "Crazy On You", "en"],
+[3851861, 1975, "Hot Chocolate", "You Sexy Thing", "en"],
+[724783, 1975, "Ides of March", "Vehicle", "en"],
+[3121463, 1975, "Iggy Pop", "The Passenger", "en"],
+[4188287, 1975, "Jackson 5", "I Want You Back", "en"],
+[76108713, 1975, "Jackson Browne", "Doctor My Eyes", "en"],
+[725235, 1975, "James Taylor", "Fire and Rain", "en"],
+[2794416, 1975, "James Taylor", "You've Got a Friend", "en"],
+[602136862, 1975, "Jefferson Starship", "Miracles", "en"],
+[4288345, 1975, "Joe Walsh", "Life's Been Good", "en"],
+[82697686, 1975, "John Denver", "Take Me Home, Country Roads", "en"],
+[7193834, 1975, "John Lennon", "Imagine", "en"],
+[2812992, 1975, "Joni Mitchell", "Big Yellow Taxi", "en"],
+[797434, 1975, "Joy Division", "Love Will Tear Us Apart", "en"],
+[855863, 1975, "Kansas", "Dust in the Wind", "en"],
+[13830452, 1975, "King Harvest", "Dancing in the Moonlight", "en"],
+[2267042, 1975, "Kiss", "I Was Made For Lovin' You", "en"],
+[94298968, 1975, "Labi Siffre", "Bless the Telephone", "en"],
+[88003853, 1975, "Led Zeppelin", "Black Dog", "en"],
+[78652582, 1975, "Led Zeppelin", "Immigrant Song", "en"],
+[95085780, 1975, "Led Zeppelin", "Kashmir", "en"],
+[88003859, 1975, "Led Zeppelin", "Stairway to Heaven", "en"],
+[726391, 1975, "Lobo", "I'd Love You to Want Me", "en"],
+[13232091, 1975, "MFSB", "T.S.O.P.", "en"],
+[125468092, 1975, "Meat Loaf", "Paradise By the Dashboard Light", "en"],
+[3126330, 1975, "Minnie Riperton", "Lovin' You", "en"],
+[608589, 1975, "Mountain", "Mississippi Queen", "en"],
+[3325466, 1975, "Natalie Cole", "This Will Be", "en"],
+[3824084, 1975, "Neil Young", "Cinnamon Girl", "en"],
+[3826694, 1975, "Neil Young", "Heart of Gold", "en"],
+[1128536, 1975, "Nicolette Larson", "Lotta Love", "en"],
+[1079308, 1975, "Patti LaBelle", "Lady Marmalade", "en"],
+[7340163, 1975, "Paul McCartney", "Band On The Run", "en"],
+[73393555, 1975, "Paul Revere & The Raiders", "Indian Reservation", "en"],
+[6581143, 1975, "Paul Simon", "50 Ways to Leave Your Lover", "en"],
+[6599444, 1975, "Paul Simon", "Kodachrome", "en"],
+[116914094, 1975, "Pink Floyd", "Another Brick in the Wall, Pt. 2", "en"],
+[116914122, 1975, "Pink Floyd", "Comfortably Numb", "en"],
+[116914026, 1975, "Pink Floyd", "Money", "en"],
+[116914042, 1975, "Pink Floyd", "Wish You Were Here", "en"],
+[964715, 1975, "Pure Prairie League", "Amie", "en"],
+[4091937401, 1975, "Queen", "Bohemian Rhapsody", "en"],
+[4092329741, 1975, "Queen", "Don't Stop Me Now", "en"],
+[4091936641, 1975, "Queen", "Killer Queen", "en"],
+[4091936611, 1975, "Queen", "Somebody To Love", "en"],
+[4092338911, 1975, "Queen", "You're My Best Friend", "en"],
+[758923, 1975, "R.B. Greaves", "Take a Letter, Maria", "en"],
+[12754211, 1975, "REO Speedwagon", "Take It On the Run", "en"],
+[550518, 1975, "Ram Jam", "Black Betty", "en"],
+[131744724, 1975, "Ramones", "Blitzkrieg Bop", "en"],
+[13975971, 1975, "Randy VanWarmer", "Just When I Needed You Most", "en"],
+[75766534, 1975, "Real Life", "Send Me An Angel", "en"],
+[14615242, 1975, "Roberta Flack", "Killing Me Softly With His Song", "en"],
+[2550736, 1975, "Rod Stewart", "Da Ya Think I'm Sexy?", "en"],
+[3821225, 1975, "Rod Stewart", "I Don't Want to Talk About It", "en"],
+[2550755, 1975, "Rod Stewart", "Sailing", "en"],
+[3088617, 1975, "Roxy Music", "Love Is The Drug", "en"],
+[5416564, 1975, "Seals and Crofts", "Summer Breeze", "en"],
+[13174764, 1975, "Simon & Garfunkel", "Bridge Over Troubled Water", "en"],
+[13174766, 1975, "Simon & Garfunkel", "Cecilia", "en"],
+[13174765, 1975, "Simon & Garfunkel", "El Condor Pasa", "en"],
+[846326, 1975, "Sister Sledge", "He's the Greatest Dancer", "en"],
+[846327, 1975, "Sister Sledge", "We Are Family", "en"],
+[534628, 1975, "Sly & The Family Stone", "If You Want Me to Stay", "en"],
+[82323018, 1975, "Steve Miller Band", "Fly Like An Eagle", "en"],
+[82159934, 1975, "Steve Miller Band", "The Joker", "en"],
+[2319300, 1975, "Stevie Wonder", "Don't You Worry 'Bout A Thing", "en"],
+[3259792, 1975, "Sugarloaf", "Green-Eyed Lady", "en"],
+[2503280, 1975, "Supertramp", "Dreamer", "en"],
+[2503284, 1975, "Supertramp", "Give A Little Bit", "en"],
+[2503274, 1975, "Supertramp", "The Logical Song", "en"],
+[15717117, 1975, "Sweet", "Ballroom Blitz", "en"],
+[6878097, 1975, "T. Rex", "Bang A Gong", "en"],
+[13197379, 1975, "Tammy Wynette", "Stand By Your Man", "en"],
+[3124572, 1975, "Tavares", "Heaven Must Be Missing An Angel", "en"],
+[116348656, 1975, "The Beatles", "Let It Be", "en"],
+[75765949, 1975, "The Bellamy Brothers", "Let Your Love Flow", "en"],
+[404618712, 1975, "The Cars", "Just What I Needed", "en"],
+[3822047, 1975, "The Doobie Brothers", "Black Water", "en"],
+[775032, 1975, "The Doobie Brothers", "Listen to the Music", "en"],
+[3616544, 1975, "The Doobie Brothers", "Long Train Runnin'", "en"],
+[4688887, 1975, "The Doobie Brothers", "What a Fool Believes", "en"],
+[65445466, 1975, "The Doors", "Riders on the Storm", "en"],
+[1051986, 1975, "The Guess Who", "American Woman", "en"],
+[3358998, 1975, "The Hollies", "Long Cool Woman", "en"],
+[3248376, 1975, "The Knack", "My Sharona", "en"],
+[608701, 1975, "The Manhattans", "Kiss and Say Goodbye", "en"],
+[6070993, 1975, "The Pointer Sisters", "Fire", "en"],
+[5677465, 1975, "The Runaways", "Cherry Bomb", "en"],
+[686335, 1975, "The Spinners", "The Rubberband Man", "en"],
+[13159201, 1975, "Tina Charles", "I Love to Love", "en"],
+[672389, 1975, "Todd Rundgren", "I Saw the Light", "en"],
+[861047, 1975, "Tony Orlando & Dawn", "Knock Three Times", "en"],
+[773638, 1975, "Warren Zevon", "Werewolves of London", "en"],
+[1067076, 1975, "Wild Cherry", "Play That Funky Music", "en"],
+[1157032812, 1975, "Yusuf / Cat Stevens", "Wild World", "en"],
+[1113991, 1976, "10cc", "The Things We Do For Love", "en"],
+[82692320, 1976, "Blue Öyster Cult", "The Reaper", "en"],
+[84340025, 1976, "Boston", "More Than a Feeling", "en"],
+[84340027, 1976, "Boston", "Peace of Mind", "en"],
+[569548, 1976, "Daryl Hall & John Oates", "Rich Girl", "en"],
+[1162676, 1976, "Elton John", "Don't Go Breaking My Heart", "en"],
+[4733215, 1976, "Elvin Bishop", "Fooled Around And Fell In Love", "en"],
+[1161507342, 1976, "Heatwave", "Boogie Nights", "en"],
+[4006895, 1976, "Kansas", "Carry on Wayward Son", "en"],
+[15478568, 1976, "Lou Rawls", "You'll Never Find Another Love Like Mine", "en"],
+[1109323, 1976, "Stephen Bishop", "On And On", "en"],
+[1101200, 1976, "Thin Lizzy", "The Boys Are Back In Town", "en"],
+[139138779, 1977, "Bee Gees", "How Deep Is Your Love", "en"],
+[139138743, 1977, "Bee Gees", "Stayin Alive", "en"],
+[70016835, 1977, "Bill Withers", "Lovely Day", "en"],
+[988630, 1977, "Billy Joel", "Just the Way You Are", "en"],
+[988632, 1977, "Billy Joel", "She's Always a Woman", "en"],
+[530300641, 1977, "Bob Marley & The Wailers", "Three Little Birds", "en"],
+[918115, 1977, "Commodores", "Easy", "en"],
+[13228242, 1977, "Dave Mason", "We Just Disagree", "en"],
+[487484162, 1977, "Earth, Wind & Fire", "Fantasy", "en"],
+[1080500, 1977, "Eddie Money", "Two Tickets to Paradise", "en"],
+[1080638, 1977, "Heart", "Barracuda", "en"],
+[4760900, 1977, "Marvin Gaye", "Got To Give It Up", "en"],
+[2302942, 1977, "Peter Frampton", "I'm In You", "en"],
+[1026366, 1977, "The Emotions", "Best of My Love", "en"],
+[1076432, 1978, "Barry Manilow", "Copacabana", "en"],
+[1025636, 1978, "Billy Joel", "My Life", "en"],
+[3121608, 1978, "Blondie", "Heart Of Glass", "en"],
+[2293791, 1978, "Bob Marley & The Wailers", "Is This Love", "en"],
+[4091349, 1978, "Chaka Khan", "I'm Every Woman", "en"],
+[8014760, 1978, "Cheryl Lynn", "Got to Be Real", "en"],
+[72060062, 1978, "Chic", "Le Freak", "en"],
+[1560033, 1978, "Donna Summer", "I Feel Love", "en"],
+[487484142, 1978, "Earth, Wind & Fire", "September", "en"],
+[112660460, 1978, "Electric Light Orchestra", "Livin' Thing", "en"],
+[3169189, 1978, "Gerry Rafferty", "Baker Street", "en"],
+[3169190, 1978, "Gerry Rafferty", "Right Down the Line", "en"],
+[1421635422, 1978, "Gloria Gaynor", "I Will Survive", "en"],
+[534463, 1978, "Journey", "Wheel in the Sky", "en"],
+[91018567, 1978, "Kenny Loggins", "Whenever I Call You \"Friend\"", "en"],
+[13438425, 1978, "Patti Smith", "Because the Night", "en"],
+[598046552, 1978, "Peaches & Herb", "Shake Your Groove Thing", "en"],
+[891619, 1978, "Sylvester", "You Make Me Feel", "en"],
+[72208034, 1978, "The Jacksons", "Blame It on the Boogie", "en"],
+[2525877, 1978, "The Police", "Roxanne", "en"],
+[14458095, 1978, "The Rolling Stones", "Beast Of Burden", "en"],
+[14458087, 1978, "The Rolling Stones", "Miss You", "en"],
+[1078779, 1978, "Toto", "Hold the Line", "en"],
+[906580, 1979, "Captain & Tennille", "Do That To Me One More Time", "en"],
+[602136572, 1979, "Jefferson Starship", "Jane", "en"],
+[15586296, 1979, "Michael Jackson", "Don't Stop 'Til You Get Enough", "en"],
+[15586317, 1979, "Michael Jackson", "Off the Wall", "en"],
+[15586286, 1979, "Michael Jackson", "Rock with You", "en"],
+[2262518, 1979, "Rainbow", "Since You Been Gone", "en"],
+[3152102, 1979, "Roxy Music", "Dance Away", "en"],
+[65502610, 1979, "Steve Forbert", "Romeo's Tune", "en"],
+[69924599, 1979, "The Clash", "London Calling", "en"],
+[2525861, 1979, "The Police", "Message In A Bottle", "en"],
+[13145305, 1980, "Air Supply", "All Out of Love", "en"],
+[625398, 1980, "Barbra Streisand", "Woman In Love", "en"],
+[2542703, 1980, "Bob Marley & The Wailers", "Could You Be Loved", "en"],
+[546004, 1980, "Daryl Hall & John Oates", "You Make My Dreams", "en"],
+[4677575, 1980, "Diana Ross", "I'm Coming Out", "en"],
+[4677572, 1980, "Diana Ross", "Upside Down", "en"],
+[95873824, 1980, "Kool & The Gang", "Celebration", "en"],
+[3153778, 1980, "Orchestral Manoeuvres In The Dark", "Enola Gay", "en"],
+[581979, 1980, "REO Speedwagon", "Keep on Loving You", "en"],
+[611499, 1980, "The Jacksons", "Can You Feel It", "en"],
+[665711142, 1980, "The Police", "Don't Stand So Close To Me", "en"],
+[13200806, 1980, "Tom Browne", "Funkin' for Jamaica", "en"],
+[2285082, 1980, "Visage", "Fade To Grey", "en"],
+[564953, 1981, "Adam & The Ants", "Stand and Deliver", "en"],
+[6162649, 1981, "Aneka", "Japanese Boy", "en"],
+[599530, 1981, "Bucks Fizz", "Making Your Mind Up", "en"],
+[5404576, 1981, "Bucks Fizz", "The Land of Make Believe", "en"],
+[569559, 1981, "Daryl Hall & John Oates", "I Can't Go for That", "en"],
+[3130434, 1981, "Duran Duran", "Girls on Film", "en"],
+[27533911, 1981, "Earth, Wind & Fire", "Let's Groove", "en"],
+[534466, 1981, "Journey", "Any Way You Want It", "en"],
+[625643, 1981, "Journey", "Don't Stop Believin'", "en"],
+[625672, 1981, "Journey", "Open Arms", "en"],
+[3153065, 1981, "Kim Carnes", "Bette Davis Eyes", "en"],
+[3528852, 1981, "Laid Back", "Maybe I'm Crazy", "en"],
+[906584, 1981, "Lionel Richie", "Endless Love", "en"],
+[608507, 1981, "Luther Vandross", "Never Too Much", "en"],
+[1030221, 1981, "Men At Work", "Down Under", "en"],
+[25036181, 1981, "Quarterflash", "Harden My Heart", "en"],
+[454843722, 1981, "Rick Springfield", "Jessie's Girl", "en"],
+[4255662, 1981, "Soft Cell", "Tainted Love", "en"],
+[3092940, 1981, "The Human League", "Don't You Want Me", "en"],
+[3168236, 1981, "The J. Geils Band", "Centerfold", "en"],
+[2525869, 1981, "The Police", "Every Little Thing She Does Is Magic", "en"],
+[3152622, 1981, "The Stranglers", "Golden Brown", "en"],
+[1174010, 1982, "ABC", "Poison Arrow", "en"],
+[1581974, 1982, "ABC", "The Look Of Love, Pt.1", "en"],
+[13179889, 1982, "After The Fire", "Der Kommissar", "en"],
+[552379902, 1982, "Asia", "Heat Of The Moment", "en"],
+[900670, 1982, "Bow Wow Wow", "I Want Candy", "en"],
+[3152785, 1982, "Culture Club", "Do You Really Want To Hurt Me", "en"],
+[5404537, 1982, "Dionne Warwick", "Heartbreaker", "en"],
+[3130433, 1982, "Duran Duran", "Hungry Like the Wolf", "en"],
+[4127462, 1982, "Duran Duran", "Rio", "en"],
+[3996796, 1982, "Imagination", "Just An Illusion", "en"],
+[906585, 1982, "Joe Cocker", "Up Where We Belong", "en"],
+[2512462, 1982, "John Mellencamp", "Hurts So Good", "en"],
+[3357587, 1982, "Kajagoogoo", "Too Shy", "en"],
+[851867, 1982, "Marvin Gaye", "Sexual Healing", "en"],
+[4763165, 1982, "Michael Jackson", "Beat It", "en"],
+[4603408, 1982, "Michael Jackson", "Billie Jean", "en"],
+[3088609, 1982, "Roxy Music", "More Than This", "en"],
+[346967941, 1982, "The Pointer Sisters", "I'm So Excited", "en"],
+[1079628, 1982, "Toto", "Rosanna", "en"],
+[1025659, 1983, "Billy Joel", "Uptown Girl", "en"],
+[911317852, 1983, "Bonnie Tyler", "Holding Out for a Hero", "en"],
+[911445762, 1983, "Bonnie Tyler", "Total Eclipse of the Heart", "en"],
+[3152791, 1983, "Culture Club", "Karma Chameleon", "en"],
+[72194071, 1983, "Cyndi Lauper", "Girls Just Want to Have Fun", "en"],
+[72194073, 1983, "Cyndi Lauper", "Time After Time", "en"],
+[447557232, 1983, "Def Leppard", "Photograph", "en"],
+[3130428, 1983, "Duran Duran", "The Reflex", "en"],
+[1171163, 1983, "Elton John", "I'm Still Standing", "en"],
+[561836, 1983, "Eurythmics", "Sweet Dreams", "en"],
+[936925, 1983, "Freeez", "I.O.U.", "en"],
+[906588, 1983, "Lionel Richie", "All Night Long", "en"],
+[918048, 1983, "Lionel Richie", "Hello", "en"],
+[723836, 1983, "Madonna", "Holiday", "en"],
+[5503498, 1983, "Matthew Wilder", "Break My Stride", "en"],
+[540168502, 1983, "Michael Sembello", "Maniac", "en"],
+[131744046, 1983, "New Order", "Blue Monday", "en"],
+[5664764, 1983, "Paul McCartney", "Say Say Say", "en"],
+[582418, 1983, "Paul Young", "Come Back and Stay", "en"],
+[582084, 1983, "Paul Young", "Love of the Common People", "en"],
+[3130318, 1983, "Spandau Ballet", "Gold", "en"],
+[966211, 1983, "The Pointer Sisters", "Jump", "en"],
+[2525864, 1983, "The Police", "Every Breath You Take", "en"],
+[1030263, 1983, "The Romantics", "Talking In Your Sleep", "en"],
+[3803453672, 1983, "Thompson Twins", "Hold Me Now", "en"],
+[1579265, 1983, "U2", "Sunday Bloody Sunday", "en"],
+[97098410, 1983, "Van Halen", "Jump", "en"],
+[97098412, 1983, "Van Halen", "Panama", "en"],
+[1073437, 1983, "Wham!", "Club Tropicana", "en"],
+[405863902, 1984, "'Til Tuesday", "Voices Carry", "en"],
+[353398321, 1984, "Billy Idol", "Eyes Without A Face", "en"],
+[353398301, 1984, "Billy Idol", "Rebel Yell", "en"],
+[15586213, 1984, "Bruce Springsteen", "Born in the U.S.A.", "en"],
+[15586246, 1984, "Bruce Springsteen", "Dancing In the Dark", "en"],
+[15586215, 1984, "Bruce Springsteen", "Glory Days", "en"],
+[15586369, 1984, "Bruce Springsteen", "I'm On Fire", "en"],
+[88902737, 1984, "Bryan Adams", "Heaven", "en"],
+[88902735, 1984, "Bryan Adams", "Run To You", "en"],
+[88902741, 1984, "Bryan Adams", "Summer Of '69", "en"],
+[685227, 1984, "Chaka Khan", "I Feel for You", "en"],
+[776288, 1984, "Chaka Khan", "Through the Fire", "en"],
+[3667363, 1984, "Chicago", "You're the Inspiration", "en"],
+[1806332357, 1984, "Dead Or Alive", "You Spin Me Round", "en"],
+[10357261, 1984, "Deniece Williams", "Let's Hear It for the Boy", "en"],
+[13162291, 1984, "Fiction Factory", "Heaven", "en"],
+[14525086, 1984, "George Michael", "Careless Whisper", "en"],
+[80538204, 1984, "Glenn Frey", "The Heat Is On", "en"],
+[134012978, 1984, "Kenny Loggins", "Footloose", "en"],
+[2241914, 1984, "King", "Love & Pride", "en"],
+[541622012, 1984, "Kool & The Gang", "Fresh", "en"],
+[675801, 1984, "Laura Branigan", "Gloria", "en"],
+[4288159, 1984, "Laura Branigan", "Self Control", "en"],
+[3518231, 1984, "Limahl", "Never Ending Story", "en"],
+[15391705, 1984, "Mr. Mister", "Broken Wings", "en"],
+[102241218, 1984, "Philip Bailey", "Easy Lover", "en"],
+[581533, 1984, "REO Speedwagon", "Can't Fight This Feeling", "en"],
+[969252, 1984, "Ray Parker Jr.", "Ghostbusters", "en"],
+[1484703292, 1984, "Rockwell", "Somebody's Watching Me", "en"],
+[10686127, 1984, "Sade", "Smooth Operator", "en"],
+[3257507, 1984, "Talk Talk", "It's My Life", "en"],
+[88845907, 1984, "Tears For Fears", "Shout", "en"],
+[3120266, 1984, "Tina Turner", "What's Love Got to Do with It", "en"],
+[4587261, 1984, "U2", "Pride", "en"],
+[15194531, 1984, "Wham!", "Wake Me Up Before You Go-Go", "en"],
+[3867266271, 1985, "A Flock Of Seagulls", "I Ran", "en"],
+[564951, 1985, "Adam & The Ants", "Prince Charming", "en"],
+[5404554, 1985, "Alison Moyet", "Love Resurrection", "en"],
+[717534, 1985, "Anita Baker", "Sweet Love", "en"],
+[421388782, 1985, "Bananarama", "Cruel Summer", "en"],
+[420143322, 1985, "Bananarama", "Venus", "en"],
+[7675055, 1985, "Berlin", "Take My Breath Away", "en"],
+[3616256, 1985, "Bette Midler", "Wind Beneath My Wings", "en"],
+[13128250, 1985, "Bill Medley", "The Time Of My Life", "en"],
+[355108531, 1985, "Billy Idol", "White Wedding", "en"],
+[13707572, 1985, "Billy Ocean", "Caribbean Queen", "en"],
+[6071028, 1985, "Billy Ocean", "When the Going Gets Tough, The Tough Get Going", "en"],
+[70051871, 1985, "Black Box", "Ride on Time", "en"],
+[428735732, 1985, "Bronski Beat", "Smalltown Boy", "en"],
+[428735752, 1985, "Bronski Beat", "Why ?", "en"],
+[628518, 1985, "Bruce Hornsby & The Range", "The Way It Is", "en"],
+[3152105, 1985, "Bryan Ferry", "Slave To Love", "en"],
+[2600934, 1985, "Cameo", "Word Up", "en"],
+[776220, 1985, "Chaka Khan", "Ain't Nobody", "en"],
+[2680908, 1985, "Chicago", "Hard to Say I'm Sorry", "en"],
+[3872734, 1985, "Christopher Cross", "Arthur's Theme", "en"],
+[569561, 1985, "Daryl Hall & John Oates", "Maneater", "en"],
+[565656032, 1985, "David Bowie", "Let's Dance", "en"],
+[730342582, 1985, "David Bowie", "Modern Love", "en"],
+[75392184, 1985, "DeBarge", "Rhythm Of The Night", "en"],
+[675604, 1985, "Debbie Gibson", "Foolish Beat", "en"],
+[675613, 1985, "Debbie Gibson", "Lost in Your Eyes", "en"],
+[68513610, 1985, "Depeche Mode", "Just Can't Get Enough", "en"],
+[68515052, 1985, "Depeche Mode", "Never Let Me Down Again", "en"],
+[68514099, 1985, "Depeche Mode", "People Are People", "en"],
+[4382923, 1985, "Devo", "Whip It", "en"],
+[3977905, 1985, "Don Henley", "The Boys Of Summer", "en"],
+[3130429, 1985, "Duran Duran", "A View to a Kill", "en"],
+[608833, 1985, "Eddie Money", "Take Me Home Tonight", "en"],
+[13128242, 1985, "Eric Carmen", "Hungry Eyes", "en"],
+[1022290, 1985, "Eurythmics", "There Must Be an Angel", "en"],
+[3156940, 1985, "Feargal Sharkey", "A Good Heart", "en"],
+[1178372072, 1985, "Fine Young Cannibals", "She Drives Me Crazy", "en"],
+[664444, 1985, "Fleetwood Mac", "Everywhere", "en"],
+[664456, 1985, "Fleetwood Mac", "Little Lies", "en"],
+[977948, 1985, "Foreigner", "I Want to Know What Love Is", "en"],
+[977947, 1985, "Foreigner", "Waiting for a Girl like You", "en"],
+[479307582, 1985, "Frankie Goes To Hollywood", "Relax", "en"],
+[479843792, 1985, "Frankie Goes To Hollywood", "Two Tribes", "en"],
+[938553, 1985, "Gary Numan", "Cars", "en"],
+[5094396, 1985, "George Benson", "Give Me the Night", "en"],
+[8146779, 1985, "George Michael", "Faith", "en"],
+[3821992, 1985, "Grover Washington, Jr.", "Just the Two of Us", "en"],
+[3116046, 1985, "Huey Lewis & The News", "The Power Of Love", "en"],
+[647797132, 1985, "Irene Cara", "Fame", "en"],
+[1434081, 1985, "Irene Cara", "What A Feeling", "en"],
+[9968997, 1985, "Jermaine Stewart", "We Don't Have To Take Our Clothes Off", "en"],
+[7163159, 1985, "John Lennon", "Woman", "en"],
+[6410074, 1985, "John Parr", "St. Elmos Fire", "en"],
+[532077, 1985, "KC & The Sunshine Band", "Give It Up", "en"],
+[2173954687, 1985, "Kate Bush", "Running Up That Hill", "en"],
+[3166724, 1985, "Katrina & The Waves", "Walking On Sunshine", "en"],
+[70646929, 1985, "Kim Wilde", "You Keep Me Hangin On", "en"],
+[92871828, 1985, "Level 42", "Something About You", "en"],
+[905697, 1985, "Lionel Richie", "Say You, Say Me", "en"],
+[1241609712, 1985, "Lipps Inc.", "Funkytown", "en"],
+[776945, 1985, "Madonna", "Crazy for You", "en"],
+[678372, 1985, "Madonna", "La Isla Bonita", "en"],
+[664507, 1985, "Madonna", "Like a Prayer", "en"],
+[678336, 1985, "Madonna", "Like a Virgin", "en"],
+[723861, 1985, "Madonna", "Material Girl", "en"],
+[678363, 1985, "Madonna", "Papa Don't Preach", "en"],
+[565055, 1985, "Miami Sound Machine", "Conga!", "en"],
+[59509531, 1985, "Michael Jackson", "Bad", "en"],
+[59509601, 1985, "Michael Jackson", "I Just Can't Stop Loving You", "en"],
+[59509511, 1985, "Michael Jackson", "Smooth Criminal", "en"],
+[59509541, 1985, "Michael Jackson", "The Way You Make Me Feel", "en"],
+[555639, 1985, "Michael Jackson", "Thriller", "en"],
+[831216, 1985, "Michael Jackson", "Wanna Be Startin' Somethin'", "en"],
+[706051, 1985, "New Order", "Blue Monday '88", "en"],
+[1174772, 1985, "Nik Kershaw", "The Riddle", "en"],
+[1174769, 1985, "Nik Kershaw", "Wouldn't It Be Good", "en"],
+[434614222, 1985, "Patrice Rushen", "Forget Me Nots", "en"],
+[6599483, 1985, "Paul Simon", "You Can Call Me Al", "en"],
+[462775272, 1985, "Pet Shop Boys", "West End Girls", "en"],
+[2627636, 1985, "Peter Cetera", "Glory of Love", "en"],
+[134036426, 1985, "Phil Collins", "Against All Odds", "en"],
+[134036248, 1985, "Phil Collins", "Another Day in Paradise", "en"],
+[134036212, 1985, "Phil Collins", "In the Air Tonight", "en"],
+[122015000, 1985, "Phil Collins", "One More Night", "en"],
+[134036220, 1985, "Phil Collins", "You Can't Hurry Love", "en"],
+[3874974, 1985, "Poison", "Every Rose Has Its Thorn", "en"],
+[661218, 1985, "Pretenders", "Brass in Pocket", "en"],
+[664178, 1985, "Prince", "Kiss", "en"],
+[2806039672, 1985, "Prince", "When Doves Cry", "en"],
+[2461767, 1985, "Robert Palmer", "Addicted To Love", "en"],
+[994702, 1985, "Run DMC", "Walk This Way", "en"],
+[601886, 1985, "Samantha Fox", "Touch Me", "en"],
+[5079647, 1985, "Simple Minds", "Don't You", "en"],
+[2477001, 1985, "Simply Red", "Holding Back the Years", "en"],
+[2477046, 1985, "Simply Red", "If You Don't Know Me by Now", "en"],
+[6625821, 1985, "Stacey Q", "Two of Hearts", "en"],
+[602137972, 1985, "Starship", "We Built This City", "en"],
+[538709362, 1985, "Stevie Wonder", "I Just Called To Say I Love You", "en"],
+[24967291, 1985, "Stevie Wonder", "Part-Time Lover", "en"],
+[576423, 1985, "Survivor", "Burning Heart", "en"],
+[576431, 1985, "Survivor", "Eye of the Tiger", "en"],
+[4209675, 1985, "Talking Heads", "Burning Down the House", "en"],
+[424565892, 1985, "Tears For Fears", "Head Over Heels", "en"],
+[608749, 1985, "The Bangles", "Manic Monday", "en"],
+[610231, 1985, "The Bangles", "Walk Like an Egyptian", "en"],
+[1172856, 1985, "The Boomtown Rats", "I Don't Like Mondays", "en"],
+[4255660, 1985, "The Buggles", "Video Killed The Radio Star", "en"],
+[674711, 1985, "The Cars", "Drive", "en"],
+[69962765, 1985, "The Clash", "Rock the Casbah", "en"],
+[69962764, 1985, "The Clash", "Should I Stay or Should I Go", "en"],
+[105426372, 1985, "The Cult", "She Sells Sanctuary", "en"],
+[856124, 1985, "The Outfield", "Your Love", "en"],
+[4125592, 1985, "The Rolling Stones", "Start Me Up", "en"],
+[3960802, 1985, "The Stone Roses", "Fools Gold", "en"],
+[102271990, 1985, "Tina Turner", "We Don't Need Another Hero", "en"],
+[1079668, 1985, "Toto", "Africa", "en"],
+[2271566, 1985, "Tracy Chapman", "Baby Can I Hold You", "en"],
+[2271563, 1985, "Tracy Chapman", "Fast Car", "en"],
+[11118881, 1985, "U.S.A. for Africa", "We Are The World", "en"],
+[5181151, 1985, "Whitney Houston", "How Will I Know", "en"],
+[1131191, 1985, "Whitney Houston", "Saving All My Love for You", "en"],
+[3613215, 1985, "Yes", "Owner of a Lonely Heart", "en"],
+[664107, 1985, "a-ha", "Take on Me", "en"],
+[4094807, 1985, "a-ha", "The Living Daylights", "en"],
+[664115, 1985, "a-ha", "The Sun Always Shines on T.V.", "en"],
+[1085495, 1986, "Beastie Boys", "Fight For Your Right", "en"],
+[538660022, 1986, "Bon Jovi", "Livin' On A Prayer", "en"],
+[15388161, 1986, "Carly Simon", "Coming Around Again", "en"],
+[133577580, 1986, "Crowded House", "Don't Dream It's Over", "en"],
+[3152709, 1986, "Cutting Crew", "Died In Your Arms", "en"],
+[61624900, 1986, "D-A-D", "It's After Dark", "en"],
+[7088185, 1986, "Duran Duran", "Notorious", "en"],
+[858371, 1986, "Europe", "The Final Countdown", "en"],
+[71217784, 1986, "Gangway", "My Girl And Me", "en"],
+[71217786, 1986, "Gangway", "Sitting In The Park", "en"],
+[7675051, 1986, "Kenny Loggins", "Danger Zone", "en"],
+[1174675, 1986, "Level 42", "Lessons In Love", "en"],
+[905690, 1986, "Lionel Richie", "Dancing On The Ceiling", "en"],
+[617572932, 1986, "Steve Winwood", "Higher Love", "en"],
+[428735742, 1986, "The Communards", "Don't Leave Me This Way", "en"],
+[1080115, 1986, "Toto", "I'll Be Over You", "en"],
+[3386566, 1987, "Ashford & Simpson", "Solid", "en"],
+[2535353, 1987, "Black", "Wonderful Life", "en"],
+[3152786, 1987, "Boy George", "Everything I Own", "en"],
+[71119421, 1987, "Bros", "When Will I Be Famous?", "en"],
+[611354, 1987, "Cheap Trick", "The Flame", "en"],
+[3147082, 1987, "Climie Fisher", "Love Changes", "en"],
+[447552822, 1987, "Def Leppard", "Pour Some Sugar On Me", "en"],
+[518458142, 1987, "Guns N' Roses", "Paradise City", "en"],
+[518458172, 1987, "Guns N' Roses", "Sweet Child O' Mine", "en"],
+[518458092, 1987, "Guns N' Roses", "Welcome To The Jungle", "en"],
+[3127630, 1987, "Heart", "Alone", "en"],
+[3140059, 1987, "Johnny Hates Jazz", "Shattered Dreams", "en"],
+[4603411, 1987, "Michael Jackson", "Man in the Mirror", "en"],
+[848752, 1987, "New Kids On The Block", "I'll Be Loving You", "en"],
+[1277793, 1987, "New Kids On The Block", "You Got It", "en"],
+[1082512, 1987, "Sananda Maitreya", "Dance Little Sister", "en"],
+[602137932, 1987, "Starship", "Nothing's Gonna Stop Us Now", "en"],
+[3166614, 1987, "T'Pau", "China In Your Hand", "en"],
+[8164657, 1987, "Taylor Dayne", "Tell It to My Heart", "en"],
+[65121042, 1987, "Tiffany", "I Think We're Alone Now", "en"],
+[347363311, 1987, "U2", "With Or Without You", "en"],
+[75981528, 1987, "Whitney Houston", "I Wanna Dance with Somebody", "en"],
+[3127387, 1988, "Bobby McFerrin", "Don't Worry Be Happy", "en"],
+[471297912, 1988, "Boy Meets Girl", "Waiting for a Star to Fall", "en"],
+[604670, 1988, "Fairground Attraction", "Perfect", "en"],
+[4216602, 1988, "John Waite", "Missing You", "en"],
+[899944, 1988, "Martika", "Toy Soldiers", "en"],
+[3324536, 1988, "Neneh Cherry", "Buffalo Stance", "en"],
+[3109328, 1988, "Paula Abdul", "Straight Up", "en"],
+[1130916, 1988, "Prefab Sprout", "The King of Rock 'N' Roll", "en"],
+[2280831, 1988, "Roachford", "Cuddly Toy", "en"],
+[608748, 1988, "The Bangles", "Eternal Flame", "en"],
+[1015071, 1989, "Alice Cooper", "Poison", "en"],
+[626123, 1989, "Billy Joel", "We Didn't Start the Fire", "en"],
+[3121749, 1989, "Blondie", "Call Me", "en"],
+[2307289, 1989, "Cher", "If I Could Turn Back Time", "en"],
+[41074491, 1989, "D-A-D", "Sleeping My Day Away", "en"],
+[886181852, 1989, "Dizzy Mizz Lizzy", "Boy Doom", "en"],
+[121930612, 1989, "Dizzy Mizz Lizzy", "I Would If I Could But I Can't", "en"],
+[886181842, 1989, "Dizzy Mizz Lizzy", "In The Blood", "en"],
+[13251406, 1989, "Gangway", "Mountain Song", "en"],
+[3133684, 1989, "Inner City", "Good Life", "en"],
+[3528860, 1989, "Laid Back", "Bakerman", "en"],
+[3528853, 1989, "Laid Back", "Sunshine Reggae", "en"],
+[17099856, 1989, "Laid Back", "White Horse", "en"],
+[140858031, 1989, "Lisa Stansfield", "All Around the World", "en"],
+[3168937, 1989, "Richard Marx", "Right Here Waiting", "en"],
+[357996401, 1989, "Sort Sol", "...Like A Trance Like...", "en"],
+[357996441, 1989, "Sort Sol", "A Stroke Of Midnight", "en"],
+[65294070, 1989, "Sort Sol", "Let Your Fingers Do The Walking", "en"],
+[357996451, 1989, "Sort Sol", "Life Took You For A Freq.", "en"],
+[65294113, 1989, "Sort Sol", "Shaheeba Bay", "en"],
+[66632325, 1989, "Sort Sol", "Siggimund Blue", "en"],
+[3125988, 1989, "Soul II Soul", "Back To Life", "en"],
+[3142379, 1989, "Tina Turner", "The Best", "en"],
+[2303727, 1989, "Tom Petty", "Free Fallin'", "en"],
+[1065728, 1990, "C+C Music Factory", "Gonna Make You Sweat", "en"],
+[540169472, 1990, "Cher", "The Shoop Shoop Song", "en"],
+[367782641, 1990, "EMF", "Unbelievable", "en"],
+[1083648, 1990, "Gangway", "Going Away", "en"],
+[3667041, 1990, "Jane's Addiction", "Been Caught Stealing", "en"],
+[3109370, 1990, "Jesus Jones", "Right Here Right Now", "en"],
+[3136389, 1990, "MC Hammer", "U Can't Touch This", "en"],
+[15593566, 1990, "Michael Jackson", "Black or White", "en"],
+[927900, 1990, "Scorpions", "Wind Of Change", "en"],
+[4688231, 1990, "Seal", "Crazy", "en"],
+[831294, 1990, "Spin Doctors", "Two Princes", "en"],
+[65707239, 1990, "The Black Crowes", "Hard To Handle", "en"],
+[5093786, 1990, "Van Halen", "Right Now", "en"],
+[2397026, 1990, "Vanilla Ice", "Ice Ice Baby", "en"],
+[3090950, 1990, "Wilson Phillips", "Hold On", "en"],
+[3151933, 1991, "Bonnie Raitt", "I Can't Make You Love Me", "en"],
+[712071792, 1991, "CeCe Peniston", "Finally", "en"],
+[1169677, 1991, "Guns N' Roses", "Don't Cry", "en"],
+[505510232, 1991, "Guns N' Roses", "Knockin' On Heaven's Door", "en"],
+[1169683, 1991, "Guns N' Roses", "November Rain", "en"],
+[3151232, 1991, "Lenny Kravitz", "It Ain't Over 'Til It's Over", "en"],
+[3157624, 1991, "Massive Attack", "Unfinished Sympathy", "en"],
+[15177274, 1991, "Michael Bolton", "When a Man Loves a Woman", "en"],
+[625945, 1991, "Ozzy Osbourne", "Mama, I'm Coming Home", "en"],
+[3311534, 1991, "Paula Abdul", "Rush Rush", "en"],
+[7675130, 1991, "Pearl Jam", "Alive", "en"],
+[7675132, 1991, "Pearl Jam", "Black", "en"],
+[7675129, 1991, "Pearl Jam", "Even Flow", "en"],
+[7675133, 1991, "Pearl Jam", "Jeremy", "en"],
+[1575503, 1991, "Primus", "Jerry Was A Race Car Driver", "en"],
+[1068078, 1991, "Toad The Wet Sprocket", "All I Want", "en"],
+[14343282, 1991, "U2", "One", "en"],
+[1121716, 1991, "Vanessa Williams", "Save The Best For Last", "en"],
+[2184743, 1992, "4 Non Blondes", "What's Up?", "en"],
+[15178233, 1992, "Alice In Chains", "Would?", "en"],
+[1048702, 1992, "Annie Lennox", "Walking on Broken Glass", "en"],
+[2889773, 1992, "Annie Lennox", "Why", "en"],
+[3100807, 1992, "Arrested Development", "People Everyday", "en"],
+[3364368, 1992, "Blind Melon", "No Rain", "en"],
+[2426056, 1992, "Boyz II Men", "End Of The Road", "en"],
+[3130430, 1992, "Duran Duran", "Ordinary World", "en"],
+[2448344, 1992, "Gin Blossoms", "Hey Jealousy", "en"],
+[1056838, 1992, "Kris Kross", "Jump", "en"],
+[2112268, 1992, "Mary J. Blige", "Real Love", "en"],
+[138547415, 1992, "Radiohead", "Creep", "en"],
+[1030652032, 1992, "Sade", "No Ordinary Love", "en"],
+[13177932, 1992, "Screaming Trees", "Nearly Lost You", "en"],
+[1057312, 1992, "Soul Asylum", "Runaway Train", "en"],
+[2236513, 1992, "Stereo MC's", "Connected", "en"],
+[3907798, 1992, "Stone Temple Pilots", "Plush", "en"],
+[3115574, 1992, "Tasmin Archer", "Sleeping Satellite", "en"],
+[7675403, 1992, "Whitney Houston", "I Will Always Love You", "en"],
+[1444387612, 1993, "Collective Soul", "Shine", "en"],
+[1015862, 1993, "Cypress Hill", "Insane in the Brain", "en"],
+[3501645, 1993, "Janet Jackson", "That's The Way Love Goes", "en"],
+[3107395, 1993, "Lenny Kravitz", "Are You Gonna Go My Way", "en"],
+[600153, 1993, "M People", "Moving on Up", "en"],
+[2442238985, 1993, "Mariah Carey", "Hero", "en"],
+[3360821, 1993, "Mazzy Star", "Fade Into You", "en"],
+[5362560, 1993, "Michael Learns To Rock", "Sleeping Child", "en"],
+[5362565, 1993, "Michael Learns To Rock", "Wild Women", "en"],
+[6628158, 1993, "Robin S", "Show Me Love", "en"],
+[922014, 1993, "Sheryl Crow", "All I Wanna Do", "en"],
+[3884974, 1993, "Snow", "Informer", "en"],
+[378817711, 1993, "The Breeders", "Cannonball", "en"],
+[1176439, 1993, "The Cranberries", "Dreams", "en"],
+[588236412, 1993, "Tom Petty And The Heartbreakers", "Mary Jane's Last Dance", "en"],
+[4086654, 1994, "All-4-One", "I Swear", "en"],
+[3119536, 1994, "Beastie Boys", "Sabotage", "en"],
+[422033092, 1994, "Beck", "Loser", "en"],
+[846215, 1994, "Big Mountain", "Baby, I Love Your Way", "en"],
+[2285409, 1994, "Blues Traveler", "Hook", "en"],
+[1168330, 1994, "Blues Traveler", "Run-Around", "en"],
+[3102138, 1994, "Blur", "Girls & Boys", "en"],
+[538586982, 1994, "Bon Jovi", "Always", "en"],
+[2464784, 1994, "Brownstone", "If You Love Me", "en"],
+[866837, 1994, "Des'ree", "You Gotta Be", "en"],
+[97089140, 1994, "Elastica", "Stutter", "en"],
+[3117869, 1994, "Elton John", "Can You Feel the Love Tonight", "en"],
+[1044650, 1994, "Hum", "Stars", "en"],
+[13211888, 1994, "Ini Kamoze", "Here Comes the Hotstepper", "en"],
+[712041982, 1994, "Live", "All Over You", "en"],
+[712041942, 1994, "Live", "I Alone", "en"],
+[545122, 1994, "Luther Vandross", "Endless Love", "en"],
+[1758549687, 1994, "Meat Puppets", "Backwater", "en"],
+[1173960, 1994, "Nine Inch Nails", "Closer", "en"],
+[3590282, 1994, "Pretenders", "I'll Stand by You", "en"],
+[7375715, 1994, "Rusted Root", "Send Me On My Way", "en"],
+[78631539, 1994, "Soundgarden", "Black Hole Sun", "en"],
+[1043894, 1994, "TLC", "Waterfalls", "en"],
+[980117, 1994, "The Cranberries", "Zombie", "en"],
+[2908352941, 1994, "Ween", "Voodoo Lady", "en"],
+[87960517, 1995, "2Pac", "California Love", "en"],
+[13176040, 1995, "311", "Amber", "en"],
+[1012851, 1995, "3T", "Anything", "en"],
+[789250, 1995, "Alanis Morissette", "Ironic", "en"],
+[6616934, 1995, "All-4-One", "I Can Love You Like That", "en"],
+[3145500, 1995, "Amy Grant", "Baby, Baby", "en"],
+[4274198, 1995, "Backstreet Boys", "I'll Never Break Your Heart", "en"],
+[3910938, 1995, "Barenaked Ladies", "Pinch Me", "en"],
+[1240062942, 1995, "Beats International", "Dub Be Good To Me", "en"],
+[5271867, 1995, "Better Than Ezra", "Good", "en"],
+[3822647, 1995, "Brandy", "I Wanna Be Down", "en"],
+[490417692, 1995, "Butthole Surfers", "Dracula From Houston", "en"],
+[4292887, 1995, "Candlebox", "Far Behind", "en"],
+[1444368392, 1995, "Collective Soul", "December", "en"],
+[846226, 1995, "Color Me Badd", "I Wanna Sex You Up", "en"],
+[1584416372, 1995, "Coolio", "Gangsta's Paradise", "en"],
+[925653, 1995, "Counting Crows", "Mr. Jones", "en"],
+[41074831, 1995, "D-A-D", "Laugh 'n' a 1/2", "en"],
+[3129775, 1995, "Daft Punk", "Around the World", "en"],
+[2315711, 1995, "Deep Blue Something", "Breakfast At Tiffany's", "en"],
+[2528644, 1995, "Del Amitri", "Roll To Me", "en"],
+[82487070, 1995, "Diddy", "I'll Be Missing You", "en"],
+[7372621, 1995, "Dishwalla", "Counting Blue Cars", "en"],
+[15598892, 1995, "Eagle-Eye Cherry", "Save Tonight", "en"],
+[97089118, 1995, "Elastica", "Connection", "en"],
+[3137821, 1995, "Everclear", "I Will Buy You A New Life", "en"],
+[1586973152, 1995, "Everlast", "What It's Like", "en"],
+[3590156, 1995, "Faith No More", "Epic", "en"],
+[1444367122, 1995, "Filter", "Hey Man, Nice Shot", "en"],
+[1444388582, 1995, "Filter", "Take A Picture", "en"],
+[10392088, 1995, "George Michael", "Freedom! '90", "en"],
+[1884719627, 1995, "Jamiroquai", "Space Cowboy", "en"],
+[1012940, 1995, "Mariah Carey", "Always Be My Baby", "en"],
+[1013792, 1995, "Mariah Carey", "Fantasy", "en"],
+[703748, 1995, "Mark Morrison", "Return of the Mack", "en"],
+[3196856, 1995, "Me & My", "Dub-I-Dub", "en"],
+[15593565, 1995, "Michael Jackson", "Heal the World", "en"],
+[15593563, 1995, "Michael Jackson", "Remember the Time", "en"],
+[4603398, 1995, "Michael Jackson", "They Don't Care About Us", "en"],
+[2522953, 1995, "Montell Jordan", "This Is How We Do It", "en"],
+[394503992, 1995, "Mr. Big", "To Be With You", "en"],
+[24246391, 1995, "No Doubt", "Don't Speak", "en"],
+[24246271, 1995, "No Doubt", "Just A Girl", "en"],
+[985722002, 1995, "Oasis", "Don't Look Back In Anger", "en"],
+[985745702, 1995, "Oasis", "Wonderwall", "en"],
+[910074, 1995, "Pulp", "Common People", "en"],
+[136339500, 1995, "R.E.M.", "Shiny Happy People", "en"],
+[7675196, 1995, "Rage Against the Machine", "Bulls On Parade", "en"],
+[62082829, 1995, "Rage Against the Machine", "Killing In The Name", "en"],
+[3822225, 1995, "Seven Mary Three", "Cumbersome", "en"],
+[73323486, 1995, "Shaggy", "Boombastic", "en"],
+[6636947, 1995, "Simply Red", "Stars", "en"],
+[1563626, 1995, "Sister Hazel", "All For You", "en"],
+[571878262, 1995, "Sister Hazel", "Change Your Mind", "en"],
+[761595, 1995, "Spacehog", "In the Meantime", "en"],
+[3907803, 1995, "Stone Temple Pilots", "Interstate Love Song", "en"],
+[4288270, 1995, "Sugar Ray", "Every Morning", "en"],
+[4288274, 1995, "Sugar Ray", "Someday", "en"],
+[3664836, 1995, "Sugar Ray", "When It's Over", "en"],
+[848836952, 1995, "Take That", "Back for Good", "en"],
+[133112298, 1995, "Temple Of The Dog", "Hunger Strike", "en"],
+[1181472142, 1995, "The KLF", "Justified & Ancient", "en"],
+[2518361, 1995, "The La's", "There She Goes", "en"],
+[3616651, 1995, "The Notorious B.I.G.", "Hypnotize", "en"],
+[1256900902, 1995, "The Notorious B.I.G.", "Mo Money Mo Problems", "en"],
+[378299601, 1995, "The Offspring", "Self Esteem", "en"],
+[3719301132, 1995, "The Presidents of the United States of America", "Lump", "en"],
+[3719301212, 1995, "The Presidents of the United States of America", "Peaches", "en"],
+[68976286, 1995, "The Smashing Pumpkins", "1979", "en"],
+[62791738, 1995, "The Smashing Pumpkins", "Bullet With Butterfly Wings", "en"],
+[7376280, 1995, "Toadies", "Possum Kingdom", "en"],
+[14343287, 1995, "U2", "Mysterious Ways", "en"],
+[12159134, 1995, "Urban Cookie Collective", "The Key, The Secret", "en"],
+[1768115937, 1995, "Whigfield", "Saturday Night", "en"],
+[7675404, 1995, "Whitney Houston", "I Have Nothing", "en"],
+[6463613, 1995, "a-ha", "Crying in the Rain", "en"],
+[849394, 1996, "Barbra Streisand", "I Finally Found Someone", "en"],
+[513582702, 1996, "Big Fat Snake", "Big Boys in Red & White", "en"],
+[916496, 1996, "Blackstreet", "No Diggity", "en"],
+[3102130, 1996, "Blur", "Song 2", "en"],
+[3643236, 1996, "Butthole Surfers", "Pepper", "en"],
+[75070408, 1996, "Deee-Lite", "Groove Is in the Heart", "en"],
+[846048, 1996, "Donna Lewis", "I Love You Always Forever", "en"],
+[3663560, 1996, "Duncan Sheik", "Barely Breathing", "en"],
+[772257, 1996, "En Vogue", "Don't Let Go", "en"],
+[4762041, 1996, "Foo Fighters", "Everlong", "en"],
+[15528008, 1996, "Fugees", "Killing Me Softly With His Song", "en"],
+[1061658, 1996, "Gangway", "Come Back As A Dog", "en"],
+[8112357, 1996, "George Michael", "Fastlove, Pt. 1", "en"],
+[82524066, 1996, "Ginuwine", "Pony", "en"],
+[1884719637, 1996, "Jamiroquai", "Virtual Insanity", "en"],
+[117106932, 1996, "Livin' Joy", "Dreamer", "en"],
+[3239961, 1996, "Marcy Playground", "Sex & Candy", "en"],
+[3664085, 1996, "Matchbox Twenty", "Push", "en"],
+[15663606, 1996, "Michael Learns To Rock", "I Still Carry On", "en"],
+[2900096, 1996, "OLIVE", "You're Not Alone", "en"],
+[3667834, 1996, "Paula Cole", "I Don't Want to Wait", "en"],
+[1051978, 1996, "Republica", "Ready to Go", "en"],
+[3133740, 1996, "Spice Girls", "2 Become 1", "en"],
+[3133739, 1996, "Spice Girls", "Say You'll Be There", "en"],
+[3133738, 1996, "Spice Girls", "Wannabe", "en"],
+[3133744, 1996, "Spice Girls", "Who Do You Think You Are", "en"],
+[15397348, 1996, "The Verve Pipe", "The Freshmen", "en"],
+[2193499, 1996, "The Wallflowers", "One Headlight", "en"],
+[2422830, 1996, "Tonic", "If You Could Only See", "en"],
+[75783466, 1996, "Whigfield", "Close To You", "en"],
+[3802592782, 1996, "White Town", "Your Woman", "en"],
+[706847, 1997, "All Saints", "Never Ever", "en"],
+[1115044, 1997, "Aqua", "Barbie Girl", "en"],
+[1115046, 1997, "Aqua", "Doctor Jones", "en"],
+[1115042, 1997, "Aqua", "Happy Boys & Girls", "en"],
+[1115049, 1997, "Aqua", "Lollipop", "en"],
+[1115043, 1997, "Aqua", "My Oh My", "en"],
+[4274199, 1997, "Backstreet Boys", "Quit Playing Games", "en"],
+[651773022, 1997, "Chumbawamba", "Tubthumping", "en"],
+[2721527, 1997, "Daze", "Superhero", "en"],
+[3151970, 1997, "Eternal", "I Wanna Be the Only One", "en"],
+[2680838, 1997, "Faith Hill", "This Kiss", "en"],
+[24223581, 1997, "Fastball", "The Way", "en"],
+[1030121, 1997, "Fuel", "Shimmer", "en"],
+[7978573, 1997, "Goldfinger", "Superman", "en"],
+[778429, 1997, "Green Day", "Good Riddance", "en"],
+[88685889, 1997, "Hanson", "MMMBop", "en"],
+[1939641407, 1997, "Janet Jackson", "Together Again", "en"],
+[2428523, 1997, "K-Ci & JoJo", "All My Life", "en"],
+[3156760, 1997, "Meredith Brooks", "Bitch", "en"],
+[992131, 1997, "Natalie Imbruglia", "Torn", "en"],
+[138539981, 1997, "Radiohead", "Karma Police", "en"],
+[3138729, 1997, "Robbie Williams", "Angels", "en"],
+[13205696, 1997, "S.O.A.P.", "This Is How We Party", "en"],
+[15177682, 1997, "Savage Garden", "Truly Madly Deeply", "en"],
+[3134155, 1997, "Spice Girls", "Spice Up Your Life", "en"],
+[6586787, 1997, "Sugar Ray", "Fly", "en"],
+[2485997701, 1997, "The Mighty Mighty Bosstones", "The Impression That I Get", "en"],
+[398570642, 1997, "The Verve", "Bitter Sweet Symphony", "en"],
+[4111783, 1997, "Third Eye Blind", "How's It Going to Be", "en"],
+[685709, 1997, "Third Eye Blind", "Semi-Charmed Life", "en"],
+[6615049, 1997, "Ween", "Ocean Man", "en"],
+[626418, 1997, "Will Smith", "Gettin' Jiggy Wit It", "en"],
+[626417, 1997, "Will Smith", "Men In Black", "en"],
+[626419, 1997, "Will Smith", "Miami", "en"],
+[70631608, 1998, "Aerosmith", "I Don't Want to Miss a Thing", "en"],
+[779009, 1998, "Alanis Morissette", "Thank U", "en"],
+[13805977, 1998, "Barenaked Ladies", "One Week", "en"],
+[662355, 1998, "Brandy", "The Boy Is Mine", "en"],
+[540175, 1998, "Britney Spears", "...Baby One More Time", "en"],
+[3104931, 1998, "Cartoons", "Let's Go Childish", "en"],
+[786717, 1998, "Cher", "Believe", "en"],
+[786748, 1998, "Cher", "Strong Enough", "en"],
+[15627388, 1998, "Christina Aguilera", "I Turn to You", "en"],
+[6640921, 1998, "Citizen King", "Better Days", "en"],
+[68515055, 1998, "Depeche Mode", "Enjoy the Silence", "en"],
+[68513563, 1998, "Depeche Mode", "Personal Jesus", "en"],
+[2311279, 1998, "Eve 6", "Inside Out", "en"],
+[2498436621, 1998, "Harvey Danger", "Flagpole Sitta", "en"],
+[2229884, 1998, "Hole", "Celebrity Skin", "en"],
+[15586242, 1998, "Lauryn Hill", "Doo Wop", "en"],
+[967040, 1998, "Lit", "My Own Worst Enemy", "en"],
+[778758, 1998, "Madonna", "Frozen", "en"],
+[958976, 1998, "Monica", "Angel of Mine", "en"],
+[2441438, 1998, "New Radicals", "You Get What You Give", "en"],
+[626546, 1998, "Pras", "Ghetto Supastar", "en"],
+[2307303, 1998, "Rob Zombie", "Dragula", "en"],
+[3099009, 1998, "Robbie Williams", "She's The One", "en"],
+[13205701, 1998, "S.O.A.P.", "Ladidi Ladida", "en"],
+[546248912, 1998, "Semisonic", "Closing Time", "en"],
+[731732392, 1998, "Shania Twain", "Man! I Feel Like A Woman!", "en"],
+[731732292, 1998, "Shania Twain", "You're Still The One", "en"],
+[623469, 1998, "Tal Bachman", "She's so High", "en"],
+[4290138, 1998, "The Goo Goo Dolls", "Iris", "en"],
+[2680857, 1998, "The Goo Goo Dolls", "Slide", "en"],
+[137233982, 1998, "The Offspring", "Pretty Fly", "en"],
+[137233986, 1998, "The Offspring", "The Kids Aren't Alright", "en"],
+[962264, 1998, "Whitney Houston", "I Learned from the Best", "en"],
+[962142, 1998, "Whitney Houston", "It's Not Right But It's Okay", "en"],
+[1583246, 1999, "702", "Where My Girls At", "en"],
+[109843292, 1999, "Alanis Morissette", "Hand in My Pocket", "en"],
+[109843288, 1999, "Alanis Morissette", "You Oughta Know", "en"],
+[16670427, 1999, "Alphabeat", "Vacation", "en"],
+[4634421, 1999, "Aqua", "Back To The 80's", "en"],
+[13141170, 1999, "Backstreet Boys", "I Want It That Way", "en"],
+[13141169, 1999, "Backstreet Boys", "Larger Than Life", "en"],
+[15430638, 1999, "Big Fat Snake", "Bonsoir Madame", "en"],
+[15430632, 1999, "Big Fat Snake", "Fight For Your Love", "en"],
+[89748393, 1999, "Bloodhound Gang", "The Bad Touch", "en"],
+[2173612, 1999, "Brian McKnight", "Back At One", "en"],
+[540176, 1999, "Britney Spears", "Crazy", "en"],
+[540177, 1999, "Britney Spears", "Sometimes", "en"],
+[15627386, 1999, "Christina Aguilera", "Genie In a Bottle", "en"],
+[13144759, 1999, "Crazy Town", "Butterfly", "en"],
+[41074701, 1999, "D-A-D", "Bad Craziness", "en"],
+[41074801, 1999, "D-A-D", "Grow or Pay", "en"],
+[13259411, 1999, "Daze", "15 Minutes Of Fame", "en"],
+[13259421, 1999, "Daze", "Mizz Molly", "en"],
+[15313315, 1999, "Daze", "Together Forever", "en"],
+[2721481, 1999, "Daze", "Toy Boy", "en"],
+[580889, 1999, "Destiny's Child", "Bills, Bills, Bills", "en"],
+[962173, 1999, "Dido", "Thank You", "en"],
+[5534732, 1999, "Dizzy Mizz Lizzy", "Love Is a Loser's Game", "en"],
+[5534735, 1999, "Dizzy Mizz Lizzy", "Silverflame", "en"],
+[5534730, 1999, "Dizzy Mizz Lizzy", "Waterline", "en"],
+[128743595, 1999, "Dr. Dre", "The Next Episode", "en"],
+[1109729, 1999, "Eminem", "My Name Is", "en"],
+[2279352, 1999, "Enrique Iglesias", "Bailamos", "en"],
+[13138714, 1999, "Five", "Keep On Movin'", "en"],
+[4311599, 1999, "Foo Fighters", "Learn to Fly", "en"],
+[678044, 1999, "Green Day", "Basket Case", "en"],
+[626120, 1999, "Jessica Simpson", "I Wanna Love You Forever", "en"],
+[2795013, 1999, "Kashmir", "Mom In Love, Daddy In Space", "en"],
+[545897, 1999, "Kashmir", "Rocket Brothers", "en"],
+[82682432, 1999, "LEN", "Steal My Sunshine", "en"],
+[15175385, 1999, "Macy Gray", "I Try", "en"],
+[723903, 1999, "Madonna", "Vogue", "en"],
+[3339680, 1999, "Me & My", "Baby Boy", "en"],
+[3098652, 1999, "Michael Learns To Rock", "25 Minutes", "en"],
+[3098660, 1999, "Michael Learns To Rock", "Paint My Love", "en"],
+[3098655, 1999, "Michael Learns To Rock", "That's Why", "en"],
+[64507758, 1999, "Michael Learns To Rock", "The Actor", "en"],
+[70466236, 1999, "Nirvana", "All Apologies", "en"],
+[70466227, 1999, "Nirvana", "Heart-Shaped Box", "en"],
+[13693498, 1999, "Nirvana", "In Bloom", "en"],
+[13693497, 1999, "Nirvana", "Smells Like Teen Spirit", "en"],
+[121921372, 1999, "R.E.M.", "Everybody Hurts", "en"],
+[136334560, 1999, "R.E.M.", "Losing My Religion", "en"],
+[725274, 1999, "Red Hot Chili Peppers", "Californication", "en"],
+[725837, 1999, "Red Hot Chili Peppers", "Give It Away", "en"],
+[725261, 1999, "Red Hot Chili Peppers", "Otherside", "en"],
+[725254, 1999, "Red Hot Chili Peppers", "Scar Tissue", "en"],
+[785176, 1999, "Red Hot Chili Peppers", "Under the Bridge", "en"],
+[98981548, 1999, "S Club", "Bring It All Back", "en"],
+[13244319, 1999, "S.O.A.P.", "Let Love Be Love", "en"],
+[82241406, 1999, "Santana", "Maria Maria", "en"],
+[82241402, 1999, "Santana", "Smooth", "en"],
+[15178704, 1999, "Savage Garden", "I Knew I Loved You", "en"],
+[3281667, 1999, "Saybia", "The Second You Sleep", "en"],
+[730428, 1999, "Seal", "Kiss from a Rose", "en"],
+[731732422, 1999, "Shania Twain", "That Don't Impress Me Much", "en"],
+[134116940, 1999, "Sixpence None The Richer", "Kiss Me", "en"],
+[134116996, 1999, "Sixpence None The Richer", "There She Goes", "en"],
+[917717, 1999, "Smash Mouth", "All Star", "en"],
+[1075781, 1999, "TLC", "No Scrubs", "en"],
+[3135034, 1999, "The Chemical Brothers", "Hey Boy Hey Girl", "en"],
+[60734860, 1999, "Toy-Box", "Best Friend", "en"],
+[60734862, 1999, "Toy-Box", "E.T.", "en"],
+[60734866, 1999, "Toy-Box", "Earth, Wind, Water & Fire", "en"],
+[60734868, 1999, "Toy-Box", "Eenie, Meenie, Miney, Mo", "en"],
+[60734864, 1999, "Toy-Box", "Super-Duper-Man", "en"],
+[60734861, 1999, "Toy-Box", "Tarzan & Jane", "en"],
+[60734859, 1999, "Toy-Box", "The Sailor Song", "en"],
+[2477838, 1999, "Tracy Chapman", "Give Me One Reason", "en"],
+[7410392, 1999, "Vertical Horizon", "Everything You Want", "en"],
+[2542120, 1999, "Weezer", "Say It Ain't So", "en"],
+[1461774002, 1999, "Whigfield", "Think Of You", "en"],
+[71183268, 2000, "*NSYNC", "Bye Bye Bye", "en"],
+[133022308, 2000, "Aqua", "Around The World", "en"],
+[133022306, 2000, "Aqua", "Cartoon Heroes", "en"],
+[3389258, 2000, "Baha Men", "Who Let The Dogs Out", "en"],
+[2500804, 2000, "Barcode Brothers", "It's A Fine Day", "en"],
+[577487252, 2000, "Bon Jovi", "It's My Life", "en"],
+[13142617, 2000, "Britney Spears", "Oops!...I Did It Again", "en"],
+[3102126, 2000, "Cartoons", "Big Coconuts", "en"],
+[3102119, 2000, "Cartoons", "Diddley-Dee", "en"],
+[3102120, 2000, "Cartoons", "Little Red Ridinghood", "en"],
+[3128096, 2000, "Coldplay", "Yellow", "en"],
+[41075131, 2000, "D-A-D", "Everything Glows", "en"],
+[3135553, 2000, "Daft Punk", "One More Time", "en"],
+[1351374802, 2000, "Dante Thomas", "Miss California", "en"],
+[3875181, 2000, "Debelah Morgan", "Dance with Me", "en"],
+[5817088, 2000, "Destiny's Child", "Independent Women, Pt. 1", "en"],
+[5817089, 2000, "Destiny's Child", "Survivor", "en"],
+[1109730, 2000, "Eminem", "Stan", "en"],
+[1109737, 2000, "Eminem", "The Real Slim Shady", "en"],
+[831175, 2000, "Jennifer Lopez", "Love Don't Cost a Thing", "en"],
+[3151534, 2000, "Kylie Minogue", "Spinning Around", "en"],
+[676183, 2000, "Linkin Park", "In the End", "en"],
+[3824997311, 2000, "Madonna", "Music", "en"],
+[3339971, 2000, "Melanie C", "I Turn To You", "en"],
+[3363798, 2000, "Melanie C", "Never Be The Same Again", "en"],
+[13165897, 2000, "Next", "Wifey", "en"],
+[624080, 2000, "Nine Days", "Absolutely", "en"],
+[963042, 2000, "OutKast", "Ms. Jackson", "en"],
+[12754355, 2000, "Robbie Williams", "Kids", "en"],
+[2461239, 2000, "Ronan Keating", "Life Is A Rollercoaster", "en"],
+[13259457, 2000, "S.O.A.P.", "Abracadabra", "en"],
+[13259453, 2000, "S.O.A.P.", "Mr. DJ", "en"],
+[13259452, 2000, "S.O.A.P.", "We Are The Good", "en"],
+[13259455, 2000, "S.O.A.P.", "Welcome To My Party", "en"],
+[3439503611, 2000, "Sonique", "It Feels So Good", "en"],
+[3439850251, 2000, "Sonique", "Sky", "en"],
+[3156066381, 2000, "Spiller", "Groovejet", "en"],
+[437462422, 2000, "Sugababes", "Overload", "en"],
+[68908956, 2000, "Train", "Drops of Jupiter", "en"],
+[3819653, 2000, "Uncle Kracker", "Follow Me", "en"],
+[849698, 2000, "Wheatus", "Teenage Dirtbag", "en"],
+[61376605, 2000, "Whigfield", "Doo Whop", "en"],
+[3410784601, 2000, "Whitney Houston", "Could I Have This Kiss Forever", "en"],
+[2280116, 2000, "Wu-Tang Clan", "Gravel Pit", "en"],
+[139102115, 2001, "Afroman", "Because I Got High", "en"],
+[959183, 2001, "Alicia Keys", "Fallin'", "en"],
+[2426385555, 2001, "Billy Crawford", "Trackin'", "en"],
+[4006939, 2001, "Destiny's Child", "Bootylicious", "en"],
+[629771022, 2001, "Elton John", "This Train Don't Stop There Anymore", "en"],
+[903448482, 2001, "Enya", "May It Be", "en"],
+[1089860, 2001, "Eve", "Who's That Girl?", "en"],
+[3905124, 2001, "Fat Joe", "What's Luv?", "en"],
+[623714212, 2001, "Jimmy Eat World", "The Middle", "en"],
+[3138703, 2001, "Kylie Minogue", "Can't Get You out of My Head", "en"],
+[3098276, 2001, "Kylie Minogue", "Love at First Sight", "en"],
+[3098275, 2001, "Kylie Minogue", "More More More", "en"],
+[1161679, 2001, "Mary J. Blige", "Family Affair", "en"],
+[83151634, 2001, "Michael Andrews", "Mad World", "en"],
+[671140, 2001, "Missy Elliott", "Get Ur Freak On", "en"],
+[671138, 2001, "Missy Elliott", "One Minute Man", "en"],
+[1758834437, 2001, "No Doubt", "Hey Baby", "en"],
+[1758834497, 2001, "No Doubt", "Running", "en"],
+[827045962, 2001, "Ozzy Osbourne", "Dreamer", "en"],
+[655356232, 2001, "P!nk", "Family Portrait", "en"],
+[15597819, 2001, "P!nk", "Just Like a Pill", "en"],
+[624206, 2001, "Phantom Planet", "California", "en"],
+[623731972, 2001, "Puddle Of Mudd", "Blurry", "en"],
+[7408923, 2001, "Puddle Of Mudd", "She Hates Me", "en"],
+[3290522, 2001, "Robbie Williams", "Eternity", "en"],
+[98981562, 2001, "S Club", "Don't Stop Movin'", "en"],
+[3281671, 2001, "Saybia", "The Day After Tomorrow", "en"],
+[477008492, 2001, "Simple Plan", "I'm Just a Kid", "en"],
+[1125079, 2001, "Sum 41", "Fat Lip", "en"],
+[1125083, 2001, "Sum 41", "In Too Deep", "en"],
+[969349, 2001, "USHER", "U Got It Bad", "en"],
+[2172900, 2002, "3 Doors Down", "Here Without You", "en"],
+[1125953, 2002, "Ashanti", "Foolish", "en"],
+[15587465, 2002, "Avril Lavigne", "Complicated", "en"],
+[15587466, 2002, "Avril Lavigne", "Sk8er Boi", "en"],
+[965215, 2002, "Christina Aguilera", "Dirrty", "en"],
+[3098841, 2002, "Coldplay", "Clocks", "en"],
+[3098838, 2002, "Coldplay", "In My Place", "en"],
+[3098840, 2002, "Coldplay", "The Scientist", "en"],
+[916414, 2002, "Eminem", "Cleanin' Out My Closet", "en"],
+[1109731, 2002, "Eminem", "Lose Yourself", "en"],
+[916424, 2002, "Eminem", "Without Me", "en"],
+[80274512, 2002, "Evanescence", "Bring Me To Life", "en"],
+[7675610, 2002, "Good Charlotte", "Lifestyles of the Rich & Famous", "en"],
+[7675611, 2002, "Good Charlotte", "The Anthem", "en"],
+[436140462, 2002, "Holly Valance", "Kiss Kiss", "en"],
+[1098059, 2002, "JAŸ-Z", "03' Bonnie & Clyde", "en"],
+[1855814847, 2002, "Jamelia", "Superstar", "en"],
+[597208172, 2002, "Junior Senior", "Move Your Feet", "en"],
+[969494, 2002, "Justin Timberlake", "Cry Me a River", "en"],
+[970668, 2002, "Justin Timberlake", "Like I Love You", "en"],
+[970410, 2002, "Justin Timberlake", "Rock Your Body", "en"],
+[970667, 2002, "Justin Timberlake", "Señorita", "en"],
+[663571, 2002, "Missy Elliott", "Work It", "en"],
+[905321442, 2002, "Moony", "Dove", "en"],
+[2447443, 2002, "Nelly", "Dilemma", "en"],
+[2447436, 2002, "Nelly", "Hot In Herre", "en"],
+[13178654, 2002, "Outlandish", "Aicha", "en"],
+[725971, 2002, "Red Hot Chili Peppers", "Can't Stop", "en"],
+[3098217, 2002, "Robbie Williams", "Feel", "en"],
+[3281666, 2002, "Saybia", "Fools Corner", "en"],
+[3281672, 2002, "Saybia", "In Spite Of", "en"],
+[3281668, 2002, "Saybia", "Snake Tongued Beast", "en"],
+[97234470, 2002, "Shania Twain", "Ka-Ching!", "en"],
+[97234472, 2002, "Shania Twain", "Thank You Baby!", "en"],
+[1104527, 2002, "Sugababes", "Round Round", "en"],
+[983832, 2002, "Vanessa Carlton", "A Thousand Miles", "en"],
+[15396937, 2002, "Whitney Houston", "Whatchulookinat", "en"],
+[629466, 2003, "Alicia Keys", "If I Ain't Got You", "en"],
+[2509102, 2003, "Baby Bash", "Suga Suga", "en"],
+[609244, 2003, "Beyoncé", "Crazy In Love", "en"],
+[15430642, 2003, "Big Fat Snake", "Johnny B Goode", "en"],
+[15391618, 2003, "Britney Spears", "Toxic", "en"],
+[3411730, 2003, "Carpark North", "Transparent and Glasslike", "en"],
+[3411736, 2003, "Carpark North", "Wild Wonders", "en"],
+[10307838, 2003, "Dido", "White Flag", "en"],
+[3090887, 2003, "Fountains Of Wayne", "Stacy's Mom", "en"],
+[3786218392, 2003, "Goldfrapp", "Strict Machine", "en"],
+[597210922, 2003, "Junior Senior", "Boy Meets Girl", "en"],
+[545898, 2003, "Kashmir", "Surfing The Warm Industry", "en"],
+[14629005, 2003, "Linkin Park", "Numb", "en"],
+[783901, 2003, "Madonna", "Hollywood", "en"],
+[8147216, 2003, "Mark Ronson", "Ooh Wee", "en"],
+[1165303, 2003, "Maroon 5", "She Will Be Loved", "en"],
+[1165301, 2003, "Maroon 5", "This Love", "en"],
+[15602136, 2003, "Mew", "Am I Wry? No", "en"],
+[15602138, 2003, "Mew", "Snow Brigade", "en"],
+[628266, 2003, "OutKast", "Hey Ya!", "en"],
+[13166986, 2003, "Outlandish", "Guantanamo", "en"],
+[2155471, 2003, "Safri Duo", "All The People In The World", "en"],
+[1138321, 2003, "Snow Patrol", "Run", "en"],
+[3097499, 2003, "Starsailor", "Four to the Floor", "en"],
+[1697351877, 2003, "The Black Eyed Peas", "Hey Mama", "en"],
+[1697351967, 2003, "The Black Eyed Peas", "Where Is The Love?", "en"],
+[1137189222, 2003, "The Postal Service", "Such Great Heights", "en"],
+[1153182282, 2003, "The White Stripes", "Seven Nation Army", "en"],
+[541012, 2003, "Three Days Grace", "I Hate Everything About You", "en"],
+[13783449, 2003, "USHER", "Yeah!", "en"],
+[417368992, 2003, "Yeah Yeah Yeahs", "Maps", "en"],
+[3361193, 2003, "Yellowcard", "Ocean Avenue", "en"],
+[145429542, 2004, "50 Cent", "Disco Inferno", "en"],
+[111772878, 2004, "Anastacia", "Sick and Tired", "en"],
+[13145326, 2004, "Ciara", "1, 2 Step", "en"],
+[13145340, 2004, "Ciara", "Goodies", "en"],
+[6685848, 2004, "Daniel Powter", "Bad Day", "en"],
+[144203048, 2004, "Eric Prydz", "Call on Me", "en"],
+[773367, 2004, "Green Day", "American Idiot", "en"],
+[6611231, 2004, "Green Day", "Boulevard of Broken Dreams", "en"],
+[787190, 2004, "Green Day", "Holiday / Boulevard of Broken Dreams", "en"],
+[773430, 2004, "Green Day", "Wake Me up When September Ends", "en"],
+[579912712, 2004, "Infernal", "From Paris to Berlin", "en"],
+[2659940, 2004, "James Blunt", "You're Beautiful", "en"],
+[3168872, 2004, "Janet Jackson", "All Nite", "en"],
+[3120617, 2004, "KT Tunstall", "Suddenly I See", "en"],
+[576614352, 2004, "Laid Back", "Groovin' on a Feeling", "en"],
+[597166, 2004, "Mario", "Let Me Love You", "en"],
+[61407855, 2004, "Michael Learns to Rock", "Take Me to Your Heart", "en"],
+[662589, 2004, "Missy Elliott", "Lose Control", "en"],
+[662596, 2004, "Missy Elliott", "We Run This", "en"],
+[785938, 2004, "My Chemical Romance", "Helena", "en"],
+[603320, 2004, "Natasha Bedingfield", "These Words", "en"],
+[1240000812, 2004, "Natasha Bedingfield", "Unwritten", "en"],
+[3808711102, 2004, "Róisín Murphy", "Ruby Blue", "en"],
+[3282058, 2004, "Saybia", "Brilliant Sky", "en"],
+[3281891, 2004, "Saybia", "I Surrender", "en"],
+[1761305797, 2004, "Snoop Dogg", "Drop It Like It's Hot", "en"],
+[2665482312, 2004, "Swan Lee", "Love Will Keep You Warm", "en"],
+[601626, 2004, "USHER", "My Boo", "en"],
+[61376611, 2004, "Whigfield", "Was a Time", "en"],
+[2511224, 2005, "3 Doors Down", "Kryptonite", "en"],
+[574984, 2005, "Anastacia", "I'm Outta Love", "en"],
+[3106425, 2005, "Carpark North", "Human", "en"],
+[143169102, 2005, "Craig David", "7 Days", "en"],
+[143169114, 2005, "Craig David", "Walking Away", "en"],
+[3928522, 2005, "D-A-D", "Point of View", "en"],
+[580931, 2005, "Destiny's Child", "Jumpin', Jumpin'", "en"],
+[580936, 2005, "Destiny's Child", "Say My Name", "en"],
+[3893203, 2005, "Diddy", "I Need a Girl", "en"],
+[2279344, 2005, "Enrique Iglesias", "Be With You", "en"],
+[1138246, 2005, "Fall Out Boy", "Dance, Dance", "en"],
+[3801397352, 2005, "Goldfrapp", "Number 1", "en"],
+[3801397252, 2005, "Goldfrapp", "Ooh La La", "en"],
+[3129413, 2005, "Gorillaz", "DARE", "en"],
+[3129407, 2005, "Gorillaz", "Feel Good Inc.", "en"],
+[678053, 2005, "Green Day", "When I Come Around", "en"],
+[1138329, 2005, "Hinder", "Lips Of An Angel", "en"],
+[579912742, 2005, "Infernal", "Ten Miles", "en"],
+[539765022, 2005, "Jack Johnson", "Upside Down", "en"],
+[597206532, 2005, "Junior Senior", "Can I Get Get Get", "en"],
+[597206542, 2005, "Junior Senior", "Take My Time", "en"],
+[3786240832, 2005, "Katie Melua", "Spider's Web", "en"],
+[17135109, 2005, "Katy Perry", "Last Friday Night", "en"],
+[679217, 2005, "Madonna", "Hung Up", "en"],
+[679240, 2005, "Madonna", "Jump", "en"],
+[1161682, 2005, "Mary J. Blige", "Be Without You", "en"],
+[626167, 2005, "Mary Mary", "Shackles", "en"],
+[3122352561, 2005, "Mattafix", "Big City Life", "en"],
+[15087221, 2005, "Mew", "Apocalypso", "en"],
+[15087222, 2005, "Mew", "Special", "en"],
+[15087223, 2005, "Mew", "The Zookeeper's Boy", "en"],
+[15662625, 2005, "Michael Learns to Rock", "Angel Eyes", "en"],
+[3590185, 2005, "Muse", "Starlight", "en"],
+[3590186, 2005, "Muse", "Supermassive Black Hole", "en"],
+[1575269, 2005, "Ne-Yo", "So Sick", "en"],
+[548339, 2005, "Outlandish", "I Only Ask of God", "en"],
+[548328, 2005, "Outlandish", "Look Into My Eyes", "en"],
+[921959412, 2005, "Plain White T's", "Hey There Delilah", "en"],
+[2953166, 2005, "Rihanna", "Pon de Replay", "en"],
+[1574802, 2005, "Rihanna", "SOS", "en"],
+[3957322, 2005, "Sean Paul", "Give It Up to Me", "en"],
+[662729, 2005, "Sean Paul", "Temperature", "en"],
+[620264672, 2005, "Shaggy", "Angel", "en"],
+[3389132921, 2005, "Shakira", "Don't Bother", "en"],
+[15716745, 2005, "Shakira", "Illegal", "en"],
+[2548870, 2005, "Sisqo", "Thong Song", "en"],
+[7043156, 2005, "Tamia", "So Into You", "en"],
+[7375556, 2005, "The Black Eyed Peas", "Pump It", "en"],
+[13139729, 2005, "Toploader", "Dancing in the Moonlight", "en"],
+[71092111, 2005, "Will Young", "Who Am I", "en"],
+[552496552, 2005, "blink-182", "What's My Age Again?", "en"],
+[11495726, 2005, "iiO", "Rapture", "en"],
+[979042, 2006, "Akon", "I Wanna Love You", "en"],
+[2176856, 2006, "Amy Winehouse", "Back To Black", "en"],
+[2176857, 2006, "Amy Winehouse", "Love Is A Losing Game", "en"],
+[13131048, 2006, "Beyoncé", "Irreplaceable", "en"],
+[2793680, 2006, "Cassie", "Me & U", "en"],
+[62417689, 2006, "Christina Aguilera", "Candyman", "en"],
+[882296, 2006, "Fergie", "Big Girls Don't Cry", "en"],
+[882293, 2006, "Fergie", "Glamorous", "en"],
+[62418649, 2006, "Girls Aloud", "Something Kinda Ooooh", "en"],
+[3058835, 2006, "Hannah Montana", "The Best of Both Worlds", "en"],
+[4383778661, 2006, "Ida Corr", "Let Me Think About It", "en"],
+[3142029581, 2006, "Imogen Heap", "Headlock", "en"],
+[1884719707, 2006, "Jamiroquai", "Love Foolosophy", "en"],
+[15489385, 2006, "Justin Timberlake", "My Love", "en"],
+[15489383, 2006, "Justin Timberlake", "SexyBack", "en"],
+[9036712, 2006, "Lustra", "Scotty Doesn't Know", "en"],
+[7923754, 2006, "Mark Ronson", "Stop Me", "en"],
+[676573, 2006, "My Chemical Romance", "Welcome to the Black Parade", "en"],
+[2430338, 2006, "Nelly Furtado", "Promiscuous", "en"],
+[548335, 2006, "Outlandish", "Callin' U", "en"],
+[3657960, 2006, "Paolo Nutini", "Last Request", "en"],
+[3657964, 2006, "Paolo Nutini", "New Shoes", "en"],
+[4303768, 2006, "Robbie Williams", "Rudebox", "en"],
+[4303772, 2006, "Robbie Williams", "She's Madonna", "en"],
+[2504005, 2006, "Scissor Sisters", "She's My Man", "en"],
+[607028642, 2006, "Snow Patrol", "Chasing Cars", "en"],
+[2665482682, 2006, "Swan Lee", "Dream Away", "en"],
+[2665482622, 2006, "Swan Lee", "Go On", "en"],
+[2665482642, 2006, "Swan Lee", "Stay Tonight", "en"],
+[2665482662, 2006, "Swan Lee", "Tomorrow Never Dies", "en"],
+[7674865, 2006, "The Fray", "How to Save a Life", "en"],
+[1109953, 2006, "The Killers", "When You Were Young", "en"],
+[145429556, 2007, "50 Cent", "Ayo Technology", "en"],
+[3154676, 2007, "A Fine Frenzy", "Almost Lover", "en"],
+[2466262, 2007, "Alicia Keys", "No One", "en"],
+[14194028, 2007, "Alphabeat", "10.000 Nights", "en"],
+[14194027, 2007, "Alphabeat", "Fascination", "en"],
+[15589893, 2007, "Britney Spears", "Gimme More", "en"],
+[15589997, 2007, "Chris Brown", "Wall To Wall", "en"],
+[15042720, 2007, "Chris Brown", "With You", "en"],
+[1855507607, 2007, "Estelle", "American Boy", "en"],
+[911496, 2007, "Fall Out Boy", "Thnks fr th Mmrs", "en"],
+[717358, 2007, "Flo Rida", "Low", "en"],
+[579912722, 2007, "Infernal", "Hey Hello!", "en"],
+[579912752, 2007, "Infernal", "I Won't Be Crying", "en"],
+[579912812, 2007, "Infernal", "Keen on Disco", "en"],
+[579912732, 2007, "Infernal", "Self Control", "en"],
+[3657902, 2007, "James Blunt", "1973", "en"],
+[14876039, 2007, "Jordin Sparks", "No Air", "en"],
+[4087608, 2007, "Kid Rock", "All Summer Long", "en"],
+[3141526, 2007, "Kylie Minogue", "2 Hearts", "en"],
+[3141528, 2007, "Kylie Minogue", "In My Arms", "en"],
+[365070, 2007, "Leona Lewis", "Better in Time", "en"],
+[365067, 2007, "Leona Lewis", "Bleeding Love", "en"],
+[676844, 2007, "Linkin Park", "Shadow of the Day", "en"],
+[676847, 2007, "Linkin Park", "What I've Done", "en"],
+[943376, 2007, "M.I.A.", "Paper Planes", "en"],
+[536484, 2007, "MGMT", "Electric Feel", "en"],
+[536481, 2007, "MGMT", "Time to Pretend", "en"],
+[7923756, 2007, "Mark Ronson", "Valerie", "en"],
+[3339692, 2007, "Me & My", "Fly High", "en"],
+[3339681, 2007, "Me & My", "Lion Eddie", "en"],
+[3339682, 2007, "Me & My", "Magic Love", "en"],
+[3339693, 2007, "Me & My", "Secret Garden", "en"],
+[3339690, 2007, "Me & My", "So Many Men", "en"],
+[56976801, 2007, "Me & My", "Two Are Stronger Than One", "en"],
+[1564002452, 2007, "Natasha Bedingfield", "Soulmate", "en"],
+[3829140, 2007, "Paramore", "Misery Business", "en"],
+[3791935232, 2007, "Rasheeda", "My Bubble Gum", "en"],
+[925109, 2007, "Rihanna", "Breakin' Dishes", "en"],
+[925108, 2007, "Rihanna", "Don't Stop The Music", "en"],
+[925111, 2007, "Rihanna", "Hate That I Love You", "en"],
+[925110, 2007, "Rihanna", "Shut Up And Drive", "en"],
+[925106, 2007, "Rihanna", "Umbrella", "en"],
+[3146204, 2007, "Róisín Murphy", "You Know Me Better", "en"],
+[3282106, 2007, "Saybia", "Eyes on the Highway", "en"],
+[87675727, 2007, "T-Pain", "Buy U a Drank", "en"],
+[791545, 2007, "Tegan and Sara", "Back in Your Head", "en"],
+[721266652, 2007, "The Chemical Brothers", "The Salmon Dance", "en"],
+[904320, 2007, "The Veronicas", "Untouched", "en"],
+[2384325465, 2008, "Akon", "We Don't Care", "en"],
+[1392541, 2008, "Aura Dione", "I Will Love You Monday", "en"],
+[1392508, 2008, "Aura Dione", "Something From Nothing", "en"],
+[1392533, 2008, "Aura Dione", "Song For Sophie", "en"],
+[2485108, 2008, "Beyoncé", "Halo", "en"],
+[2485106, 2008, "Beyoncé", "If I Were a Boy", "en"],
+[2485118, 2008, "Beyoncé", "Single Ladies", "en"],
+[82199342, 2008, "Britney Spears", "If U Seek Amy", "en"],
+[82199332, 2008, "Britney Spears", "Womanizer", "en"],
+[6467783, 2008, "Chicane", "Don't Give Up", "en"],
+[15590961, 2008, "Chris Brown", "Forever", "en"],
+[3157972, 2008, "Coldplay", "Viva La Vida", "en"],
+[2721495, 2008, "Daze", "Tic Toc", "en"],
+[580468092, 2008, "Infernal", "Whenever You Need Me", "en"],
+[1762978167, 2008, "Janet Jackson", "Feedback", "en"],
+[2686140, 2008, "Jason Mraz", "I'm Yours", "en"],
+[3160142, 2008, "Katy Perry", "Hot N Cold", "en"],
+[2862386, 2008, "Kelly Clarkson", "My Life Would Suck Without You", "en"],
+[15531170, 2008, "Kings Of Leon", "Sex on Fire", "en"],
+[2924841, 2008, "Kings Of Leon", "Use Somebody", "en"],
+[924615, 2008, "Lady Gaga", "Just Dance", "en"],
+[2733702, 2008, "Lady Gaga", "Poker Face", "en"],
+[3528881, 2008, "Laid Back", "Beautiful Day", "en"],
+[3528861, 2008, "Laid Back", "Highway of Love", "en"],
+[2485011, 2008, "Leona Lewis", "Run", "en"],
+[2124748, 2008, "Lil Wayne", "Lollipop", "en"],
+[794020, 2008, "Madonna", "4 Minutes", "en"],
+[1225539462, 2008, "Mariah Carey", "Touch My Body", "en"],
+[15597825, 2008, "P!nk", "So What", "en"],
+[2606229, 2008, "Razorlight", "Wire To Wire", "en"],
+[925118, 2008, "Rihanna", "Disturbia", "en"],
+[925119, 2008, "Rihanna", "Take A Bow", "en"],
+[2675175, 2008, "Soulja Boy Tell'em", "Kiss Me Thru The Phone", "en"],
+[383742081, 2008, "T.I.", "Whatever You Like", "en"],
+[3976201, 2008, "The All-American Rejects", "Gives You Hell", "en"],
+[3152328, 2008, "The Kooks", "Always Where I Need To Be", "en"],
+[137234202, 2008, "The Offspring", "You're Gonna Go Far, Kid", "en"],
+[619976902, 2008, "The Pussycat Dolls", "When I Grow Up", "en"],
+[1941977367, 2008, "Tina Dickow", "Count to Ten", "en"],
+[1941977427, 2008, "Tina Dickow", "Craftsmanship and Poetry", "en"],
+[1941977437, 2008, "Tina Dickow", "My Business", "en"],
+[1941977397, 2008, "Tina Dickow", "Night Cab", "en"],
+[1941977377, 2008, "Tina Dickow", "On the Run", "en"],
+[1941977417, 2008, "Tina Dickow", "Sacre coeur", "en"],
+[1941977407, 2008, "Tina Dickow", "You Know Better", "en"],
+[15527509, 2008, "USHER", "Love in This Club", "en"],
+[2947119, 2009, "A. R. Rahman", "Jai Ho!", "en"],
+[4761582, 2009, "Alicia Keys", "Doesn't Mean Anything", "en"],
+[4761593, 2009, "Alicia Keys", "Empire State of Mind Broken Down", "en"],
+[4761583, 2009, "Alicia Keys", "Try Sleeping with a Broken Heart", "en"],
+[14194029, 2009, "Alphabeat", "Boyfriend", "en"],
+[51595681, 2009, "Alphabeat", "Love Sea", "en"],
+[14175613, 2009, "Alphabeat", "The Spell", "en"],
+[6891797, 2009, "Carpark North", "Shall We Be Grateful", "en"],
+[15313327, 2009, "Daze", "Sea Of Love", "en"],
+[633377802, 2009, "Drake", "Best I Ever Had", "en"],
+[4162078, 2009, "Flo Rida", "Right Round", "en"],
+[3732049, 2009, "Gossip", "Heavy Cross", "en"],
+[14272835, 2009, "Hurts", "Wonderful Life", "en"],
+[90533119, 2009, "JAŸ-Z", "Empire State Of Mind", "en"],
+[90533115, 2009, "JAŸ-Z", "Run This Town", "en"],
+[4585472, 2009, "Jay Sean", "Down", "en"],
+[5196418, 2009, "Kashmir", "Mouthful Of Wasps", "en"],
+[4764905, 2009, "Ke$ha", "TiK ToK", "en"],
+[3976602, 2009, "La Roux", "Bulletproof", "en"],
+[3976599, 2009, "La Roux", "In For The Kill", "en"],
+[4601933, 2009, "Lady Gaga", "Bad Romance", "en"],
+[3250209041, 2009, "Miike Snow", "Animal", "en"],
+[4188437, 2009, "Owl City", "Fireflies", "en"],
+[4216277, 2009, "Pitbull", "I Know You Want Me", "en"],
+[4711054, 2009, "Rihanna", "Russian Roulette", "en"],
+[4621664, 2009, "Robbie Williams", "Bodies", "en"],
+[3018798101, 2009, "Shakira", "She Wolf", "en"],
+[61323481, 2009, "Toy-Box", "Superstar", "en"],
+[764492452, 2009, "Whitney Houston", "I Didn't Know My Own Strength", "en"],
+[6891790, 2010, "Carpark North", "Just Human", "en"],
+[5497349, 2010, "Carpark North", "Lost", "en"],
+[7754007, 2010, "Cartoons", "Just Can't Wait", "en"],
+[5534102, 2010, "Dizzy Mizz Lizzy", "67 Seas in Your Eyes", "en"],
+[5534763, 2010, "Dizzy Mizz Lizzy", "Rotator", "en"],
+[698913692, 2010, "Laid Back", "Cocaine Cool", "en"],
+[5362561, 2010, "Michael Learns to Rock", "Complicated Heart", "en"]
 ];
 
 const ERAS = [1960, 1970, 1980, 1990, 2000]; // music runs 1960-2010; '00'erne' includes 2010
@@ -982,7 +2676,8 @@ const $ = id => document.getElementById(id);
 const audio = $('audio');
 const store = (k, v) => v === undefined ? JSON.parse(localStorage.getItem(k) || 'null') : localStorage.setItem(k, JSON.stringify(v));
 
-let cfg = Object.assign({ from: 1960, to: 2000, len: 5, count: 10 }, store('cfg'));
+let cfg = Object.assign({ from: 1960, to: 2000, len: 5, count: 10, lang: 'both', mode: 'solo', timer: 0 }, store('cfg'));
+const lang = s => s[4] || 'da';
 let game = null;
 
 // ---------- settings ----------
@@ -1000,12 +2695,17 @@ function chips(el, values, key, label) {
     el.append(b);
   }
 }
-function pool() { return SONGS.filter(s => s[1] >= cfg.from && s[1] <= (cfg.to === 2000 ? 2010 : cfg.to + 9)); }
+function pool() { return SONGS.filter(s => s[1] >= cfg.from && s[1] <= (cfg.to === 2000 ? 2010 : cfg.to + 9) && (cfg.lang === 'both' || lang(s) === cfg.lang)); }
 function renderSettings() {
   const dec = v => String(v).slice(2) + "'erne";
   chips($('from'), ERAS, 'from', dec);
   chips($('to'), ERAS, 'to', dec);
   chips($('counts'), COUNTS, 'count', v => v);
+  chips($('langs'), ['da', 'en', 'both'], 'lang', v => ({ da: 'Dansk', en: 'Engelsk', both: 'Begge' })[v]);
+  chips($('modes'), ['solo', 'party'], 'mode', v => ({ solo: 'Én telefon', party: 'Party' })[v]);
+  chips($('timers'), [0, 15, 30, 60], 'timer', v => v ? v + ' sek' : 'Fra');
+  $('s-start').dataset.mode = cfg.mode;
+  $('name').value ||= store('name') || '';
   $('len').value = cfg.len;
   $('lenv').textContent = cfg.len + ' sek';
   const heard = new Set(store('heard') || []);
@@ -1034,9 +2734,9 @@ function track(id) {
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = t => t.toLowerCase().replace(/[^a-z0-9æøå]/g, '');
 
-function startGame() {
+function newGame() {
   const p = pool();
-  if (p.length < 4) return;
+  if (p.length < 4) return false;
   // Never repeat: every heard song is remembered on this phone. Only once the whole
   // pool is used up do heard songs come back (oldest-heard first).
   const heard = store('heard') || [];
@@ -1045,52 +2745,71 @@ function startGame() {
   const old = p.filter(s => pos.has(s[0])).sort((a, b) => pos.get(a[0]) - pos.get(b[0]));
   const order = [...fresh, ...old];
   game = { pool: p, queue: order, n: Math.min(cfg.count, p.length), i: 0, score: 0, log: [] };
-  // Unlock audio inside the Start tap; later clips can then autoplay (iOS/Android rule).
+  unlockAudio();
+  return true;
+}
+// Call inside a tap: later clips and sounds can then play without one (iOS/Android rule).
+function unlockAudio() {
   audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
   audio.play().catch(() => {});
+  unlockSfx();
+}
+function soloUI(solo) {
+  for (const id of ['board', 'rwait', 'ewait', 'pinfo']) $(id).hidden = solo;
+  $('s-reveal').classList.toggle('party', !solo);
+  if (solo) for (const id of ['play', 'next', 'pause', 'again']) $(id).hidden = false;
+}
+function startGame() {
+  if (!newGame()) return;
+  soloUI(true);
   show('s-game');
   nextQuestion();
 }
+function markHeard(id) { const h = store('heard') || []; store('heard', [...h.filter(x => x !== id), id]); }
 
-async function nextQuestion() {
-  if (game.i >= game.n) return endGame();
-  const q = { song: null, data: null, start: 0 };
+// Next playable song + 4 title options (wrong ones in the same language); loads its audio.
+// q.song stays null if Deezer is unreachable: three misses in a row (offline, or opened
+// inside an app that blocks the internet) - stop instead of burning through the pool.
+async function pickQuestion() {
+  const q = { song: null, data: null, start: 0, pos: 0, opts: [] };
   game.q = q;
-  $('qn').textContent = `${game.i + 1}/${game.n}`;
-  $('sc').textContent = game.score;
-  $('prog').style.width = (game.i / game.n * 100) + '%';
-  $('opts').innerHTML = ''; $('opts').className = 'opts';
-  setHint('Henter sang…'); $('play').classList.add('busy'); ring(0);
-
-  // Take the next song that actually has a playable preview. Three misses in a row means
-  // Deezer is unreachable (offline, or opened inside an app that blocks the internet):
-  // stop and say so instead of burning through the whole pool.
   let misses = 0;
   while (game.queue.length && misses < 3) {
     const s = game.queue.shift();
     try { q.data = await track(s[0]); q.song = s; break; }
     catch (e) { misses++; game.queue.push(s); }
   }
-  if (game.q !== q) return;
-  if (!q.song) {
-    setHint('Kan ikke hente musikken. Tjek internettet – og åbn spillet via linket i Safari eller Chrome, ikke inde i en anden app.');
-    const b = document.createElement('button');
-    b.className = 'btn'; b.textContent = 'Prøv igen'; b.onclick = nextQuestion;
-    $('opts').append(b);
-    return;
-  }
+  if (!q.song) return q;
   if (game.queue[0]) track(game.queue[0][0]).catch(() => {}); // prefetch
-
   audio.src = q.data.preview; audio.load();
   // Previews are 30 s; start somewhere in the middle, away from silent intros/fade-outs.
   q.start = 4 + Math.random() * Math.max(0, 22 - cfg.len);
-  q.pos = 0;
-
   const t = norm(q.song[3]);
-  const others = shuffle(game.pool.filter(s => s !== q.song && norm(s[3]) !== t));
+  const others = shuffle(game.pool.filter(s => s !== q.song && norm(s[3]) !== t && lang(s) === lang(q.song)));
   const opts = [q.song], seen = new Set([t]);
   for (const s of others) { if (opts.length === 4) break; if (!seen.has(norm(s[3]))) { seen.add(norm(s[3])); opts.push(s); } }
-  for (const s of shuffle(opts)) {
+  q.opts = shuffle(opts);
+  return q;
+}
+const KAN_IKKE = 'Kan ikke hente musikken. Tjek internettet – og åbn spillet via linket i Safari eller Chrome, ikke inde i en anden app.';
+function retryButton(fn) {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.textContent = 'Prøv igen'; b.onclick = fn;
+  $('opts').append(b);
+}
+
+async function nextQuestion() {
+  if (game.i >= game.n) return endGame();
+  $('qn').textContent = `${game.i + 1}/${game.n}`;
+  $('sc').textContent = game.score;
+  $('prog').style.width = (game.i / game.n * 100) + '%';
+  $('opts').innerHTML = ''; $('opts').className = 'opts';
+  setHint('Henter sang…'); $('play').classList.add('busy'); ring(0);
+
+  const q = await pickQuestion();
+  if (game.q !== q) return;
+  if (!q.song) { setHint(KAN_IKKE); retryButton(nextQuestion); return; }
+  for (const s of q.opts) {
     const b = document.createElement('button');
     b.className = 'opt'; b.textContent = s[3];
     b.onclick = () => answer(s, b);
@@ -1108,7 +2827,7 @@ function stopClip() { cancelAnimationFrame(raf); audio.onplaying = null; audio.l
 // Tap = play / pause / continue. q.pos remembers how far into the clip we got; a finished clip starts over.
 function playClip() {
   const q = game && game.q;
-  if (!q || !q.song || q.answered) return;
+  if (!q || !q.song || q.answered || q.closed) return;
   if ($('play').classList.contains('on')) {
     q.pos = Math.min(cfg.len, Math.max(0, audio.currentTime - q.start));
     stopClip(); setHint('Pause – tryk for at fortsætte');
@@ -1128,7 +2847,7 @@ function playClip() {
     const f = (audio.currentTime - q.start) / cfg.len;
     ring(Math.min(1, Math.max(0, f)));
     if (f < 1) { raf = requestAnimationFrame(tick); return; }
-    stopClip(); ring(1); q.pos = 0; setHint('Tryk for at høre igen, eller vælg et svar');
+    stopClip(); ring(1); q.pos = 0; setHint(party ? 'Tryk for at høre igen' : 'Tryk for at høre igen, eller vælg et svar');
   };
   tick();
 }
@@ -1145,8 +2864,7 @@ function answer(s, btn) {
   sfx(ok);
   try { navigator.vibrate?.(ok ? 40 : [90, 60, 90]); } catch (e) {}
   game.log.push({ song: q.song, data: q.data, ok });
-  const heard = store('heard') || [];
-  store('heard', [...heard.filter(x => x !== q.song[0]), q.song[0]]);
+  markHeard(q.song[0]);
 
   $('opts').className = 'opts done';
   btn.classList.add(ok ? 'right' : 'wrong');
@@ -1174,10 +2892,10 @@ function answer(s, btn) {
 
 // Short synth sounds for right/wrong (no files needed). Called in the tap, so iOS allows it.
 let ac;
+function unlockSfx() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }
 function sfx(ok) {
   try {
-    ac ||= new (window.AudioContext || window.webkitAudioContext)();
-    ac.resume();
+    unlockSfx();
     const t = ac.currentTime, notes = ok ? [523, 659, 784, 1047] : [196, 131];
     notes.forEach((f, i) => {
       const o = ac.createOscillator(), g = ac.createGain();
@@ -1207,7 +2925,7 @@ $('pause').onclick = () => {
   paused ? audio.play().catch(() => {}) : audio.pause();
   $('pause').textContent = paused ? 'Pause musik' : 'Afspil musik';
 };
-$('next').onclick = () => { stopClip(); clearFx(); game.i++; show('s-game'); nextQuestion(); };
+$('next').onclick = () => { stopClip(); clearFx(); game.i++; if (party) return hostNext(); show('s-game'); nextQuestion(); };
 
 function endGame() {
   stopClip();
@@ -1227,19 +2945,292 @@ function endGame() {
   show('s-end');
 }
 
+// ---------- party: several phones, joined with a 4-digit code ----------
+// The leader's phone is the game server: it picks songs, plays the music, counts answers
+// and sends every screen to the others. Phones talk directly over WebRTC (PeerJS); the
+// free PeerJS cloud only introduces them, so no accounts or own server are needed.
+let party = null;
+const PEER_PREFIX = 'gaetsangen-';
+const PEER_OPTS = window.PEER_OPTS || {}; // tests point this at a local PeerServer
+function loadPeer() {
+  return window.Peer ? Promise.resolve() : new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    s.onload = ok;
+    s.onerror = () => { s.remove(); fail(new Error('Kunne ikke starte party-forbindelsen. Tjek internettet.')); };
+    document.head.append(s);
+  });
+}
+function myName() {
+  const n = $('name').value.trim().slice(0, 16);
+  $('perr').textContent = n ? '' : 'Skriv dit navn først';
+  if (n) store('name', n); else $('name').focus();
+  return n;
+}
+function act(m) { party.host ? hostHandle('host', m) : party.conn.open && party.conn.send(m); }
+
+// ----- leader -----
+async function createParty() {
+  const name = myName();
+  if (!name) return;
+  if (pool().length < 4) { $('perr').textContent = 'For få sange med de valg'; return; }
+  $('perr').textContent = 'Opretter party…';
+  try { await loadPeer(); } catch (e) { $('perr').textContent = e.message; return; }
+  unlockAudio();
+  const code = String(1000 + Math.random() * 9000 | 0);
+  const peer = new Peer(PEER_PREFIX + code, PEER_OPTS);
+  party = { host: true, code, peer, me: 'host', conns: new Map(), players: new Map([['host', { name, ready: false, score: 0 }]]), phase: 'lobby' };
+  peer.on('open', () => { $('perr').textContent = ''; hostLobby(); });
+  peer.on('connection', c => {
+    c.on('open', () => party?.conns.set(c.peer, c));
+    c.on('data', m => party && hostHandle(c.peer, m, c));
+    c.on('close', () => { if (!party) return; party.conns.delete(c.peer); party.players.delete(c.peer); hostLobby(); hostCheckAll(); });
+  });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') { peer.destroy(); party = null; createParty(); return; } // code taken: new one
+    if (party && party.phase === 'lobby' && !party.conns.size && !$('s-lobby').classList.contains('on')) {
+      peer.destroy(); party = null; $('perr').textContent = 'Kunne ikke oprette party. Prøv igen.';
+    }
+  });
+}
+function send(m) { for (const c of party.conns.values()) if (c.open) c.send(m); onMsg(m); }
+const board = () => [...party.players].map(([id, p]) => ({ id, name: p.name, score: p.score, ready: p.ready })).sort((a, b) => b.score - a.score);
+function hostLobby() { send({ t: 'lobby', code: party.code, phase: party.phase, players: board() }); }
+function hostHandle(id, m, c) {
+  if (!m || typeof m !== 'object') return;
+  const p = party.players.get(id);
+  if (m.t === 'hello' && !p) {
+    if (c) party.conns.set(id, c);
+    party.players.set(id, { name: String(m.name || 'Spiller').trim().slice(0, 16) || 'Spiller', ready: false, score: 0 });
+    hostLobby();
+  } else if (!p) return;
+  else if (m.t === 'ready' && party.phase === 'lobby') { p.ready = !!m.v; hostLobby(); }
+  else if (m.t === 'answer' && party.phase === 'q' && p.inRound && p.ans == null && Number.isInteger(m.i) && m.i >= 0 && m.i < game.q.opts.length) {
+    p.ans = m.i;
+    const inRound = [...party.players.values()].filter(x => x.inRound);
+    send({ t: 'count', a: inRound.filter(x => x.ans != null).length, n: inRound.length });
+    hostCheckAll();
+  }
+}
+function hostCheckAll() {
+  if (party?.phase !== 'q') return;
+  const inRound = [...party.players.values()].filter(x => x.inRound);
+  if (inRound.every(x => x.ans != null)) hostReveal(); // everyone answered: show the result right away
+}
+function hostStart() {
+  if (![...party.players.values()].every(p => p.ready)) return;
+  if (!newGame()) return;
+  for (const p of party.players.values()) p.score = 0;
+  hostNext();
+}
+async function hostNext() {
+  clearTimeout(party.timer);
+  if (game.i >= game.n) { party.phase = 'end'; return send({ t: 'end', board: board() }); }
+  party.phase = 'loading';
+  send({ t: 'wait' });
+  const q = await pickQuestion();
+  if (!party || game.q !== q) return;
+  if (!q.song) { setHint(KAN_IKKE); retryButton(hostNext); return; }
+  for (const p of party.players.values()) { p.ans = null; p.inRound = true; }
+  party.phase = 'q';
+  send({ t: 'q', n: game.i + 1, total: game.n, opts: q.opts.map(s => s[3]), timer: cfg.timer });
+  playClip();
+  if (cfg.timer) party.timer = setTimeout(hostReveal, cfg.timer * 1000);
+}
+function hostReveal() {
+  if (party?.phase !== 'q') return;
+  party.phase = 'reveal';
+  clearTimeout(party.timer);
+  const q = game.q;
+  q.closed = true; stopClip();
+  const correct = q.opts.indexOf(q.song), results = {};
+  for (const [id, p] of party.players) if (p.inRound) { const ok = p.ans === correct; if (ok) p.score++; results[id] = { ans: p.ans, ok }; }
+  markHeard(q.song[0]);
+  const a = q.data.album || {};
+  send({ t: 'reveal', n: game.i + 1, total: game.n, correct, results, title: q.song[3], artist: q.song[2], cover: a.md5_image ? a.cover_xl : '', board: board() });
+  setTimeout(() => { if (party?.phase === 'reveal') { audio.loop = true; audio.currentTime = 0; audio.play().catch(() => {}); } }, 1000);
+}
+function hostToLobby() {
+  party.phase = 'lobby';
+  for (const p of party.players.values()) { p.ready = false; p.score = 0; }
+  hostLobby();
+}
+
+// ----- joining -----
+async function joinParty() {
+  const code = $('codein').value.trim(), name = store('name');
+  if (!/^\d{4}$/.test(code)) { $('jerr').textContent = 'Koden er 4 cifre'; return; }
+  $('jerr').textContent = 'Forbinder…';
+  try { await loadPeer(); } catch (e) { $('jerr').textContent = e.message; return; }
+  unlockAudio();
+  const peer = new Peer(PEER_OPTS);
+  party = { host: false, code, peer, me: null };
+  const fail = msg => { if (!party || party.peer !== peer) return; peer.destroy(); party = null; $('jerr').textContent = msg; };
+  peer.on('open', id => {
+    party.me = id;
+    const c = party.conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+    c.on('open', () => c.send({ t: 'hello', name }));
+    c.on('data', onMsg);
+    c.on('close', () => party?.joined ? partyGone('Forbindelsen til lederen blev afbrudt.') : fail('Kunne ikke forbinde. Prøv igen.'));
+  });
+  peer.on('error', e => party?.joined ? partyGone('Forbindelsen blev afbrudt.') : fail(e.type === 'peer-unavailable' ? 'Fandt ingen party med den kode.' : 'Kunne ikke forbinde. Prøv igen.'));
+}
+function leaveParty() {
+  if (party?.host) for (const c of party.conns.values()) if (c.open) c.send({ t: 'closed' });
+  partyGone('');
+}
+function partyGone(msg) {
+  if (!party) return;
+  clearTimeout(party.timer); clearInterval(party.tick);
+  const peer = party.peer; party = null; game = null;
+  setTimeout(() => peer.destroy(), 300); // let a last 'closed' message go out
+  stopClip(); clearFx(); soloUI(true);
+  renderSettings(); show('s-start');
+  $('perr').textContent = msg;
+}
+
+// ----- every phone (the leader too) draws what it is sent -----
+let seq = 0;
+function onMsg(m) {
+  if (!party || !m || typeof m !== 'object') return;
+  seq++;
+  if (m.t === 'lobby') {
+    party.joined = true;
+    if (m.phase === 'lobby' && !$('s-lobby').classList.contains('on')) { stopClip(); clearFx(); show('s-lobby'); }
+    if (m.phase !== 'lobby' && ['s-start', 's-join'].some(id => $(id).classList.contains('on'))) show('s-lobby');
+    renderLobby(m);
+  } else if (m.t === 'wait') {
+    if (!party.host) { show('s-game'); soloUI(false); $('play').hidden = true; $('opts').innerHTML = ''; setHint('Lederen henter næste sang…'); $('pinfo').textContent = ''; }
+  } else if (m.t === 'q') renderQuestion(m);
+  else if (m.t === 'count') { party.count = m; drawInfo(); }
+  else if (m.t === 'reveal') renderReveal(m);
+  else if (m.t === 'end') renderEnd(m);
+  else if (m.t === 'closed') partyGone('Lederen har lukket partyet.');
+}
+function boardRows(el, rows, extra, noRank) {
+  el.innerHTML = '';
+  rows.forEach((r, i) => {
+    const d = document.createElement('div');
+    d.className = 'brow' + (r.id === party.me ? ' me' : '') + (i === 0 && r.score > 0 ? ' first' : '');
+    d.innerHTML = '<span class="r"></span><span class="n"></span><span class="s"></span>';
+    d.children[0].textContent = noRank ? '' : i + 1 + '.';
+    d.children[1].textContent = r.name + (r.id === party.me ? ' (dig)' : '') + (r.id === 'host' ? ' · leder' : '');
+    const x = extra ? extra(r) : { text: r.score + ' p' };
+    d.children[2].textContent = x.text; if (x.cls) d.children[2].className = x.cls;
+    el.append(d);
+  });
+}
+function renderLobby(m) {
+  $('code').textContent = m.code;
+  boardRows($('players'), m.players, r => r.ready ? { text: 'Klar', cls: 'ok' } : { text: 'Ikke klar', cls: 'no' }, true);
+  const mine = m.players.find(p => p.id === party.me), ready = m.players.filter(p => p.ready).length, all = ready === m.players.length;
+  party.myReady = !!mine?.ready;
+  $('ready').textContent = party.myReady ? 'Ikke klar alligevel' : 'Jeg er klar';
+  $('ready').hidden = m.phase !== 'lobby';
+  $('start').hidden = !party.host; $('start').disabled = !all;
+  $('lstatus').textContent = m.phase !== 'lobby' ? 'Spillet er i gang – du er med fra næste sang'
+    : !all ? `Venter på at alle er klar (${ready}/${m.players.length})`
+    : party.host ? 'Alle er klar – tryk Start' : 'Alle er klar – venter på at lederen starter';
+}
+function drawInfo() {
+  const c = party.count, left = party.deadline ? Math.max(0, Math.ceil((party.deadline - Date.now()) / 1000)) : null;
+  $('pinfo').textContent = [c ? `${c.a}/${c.n} har svaret` : '', left != null ? `${left} sek` : ''].filter(Boolean).join(' · ');
+  if (left === 0) clearInterval(party.tick);
+}
+function renderQuestion(m) {
+  clearFx(); soloUI(false);
+  party.q = { opts: m.opts, mine: null }; party.count = null;
+  show('s-game');
+  $('qn').textContent = `${m.n}/${m.total}`;
+  $('prog').style.width = ((m.n - 1) / m.total * 100) + '%';
+  $('sc').textContent = party.score || 0;
+  $('play').hidden = !party.host;
+  $('opts').className = 'opts'; $('opts').innerHTML = '';
+  m.opts.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.className = 'opt'; b.textContent = t;
+    b.onclick = () => {
+      if (party.q.mine != null) return;
+      party.q.mine = i; unlockSfx();
+      b.classList.add('picked'); $('opts').classList.add('sent');
+      for (const x of $('opts').children) x.disabled = true;
+      if (!party.host) setHint('Svar sendt – venter på de andre');
+      act({ t: 'answer', i });
+    };
+    $('opts').append(b);
+  });
+  if (!party.host) setHint('Lyt til lederens telefon og vælg et svar');
+  clearInterval(party.tick);
+  party.deadline = m.timer ? Date.now() + m.timer * 1000 : 0;
+  drawInfo();
+  if (m.timer) party.tick = setInterval(drawInfo, 250);
+}
+function renderReveal(m) {
+  clearInterval(party.tick); party.deadline = 0;
+  const my = seq, mine = m.results[party.me], ok = !!mine?.ok, opts = [...$('opts').children];
+  $('opts').className = 'opts done';
+  opts.forEach(b => b.disabled = true);
+  opts[m.correct]?.classList.add('right');
+  if (mine && mine.ans != null && !ok) opts[mine.ans]?.classList.add('wrong');
+  if (mine) { sfx(ok); try { navigator.vibrate?.(ok ? 40 : [90, 60, 90]); } catch (e) {} }
+  party.score = m.board.find(b => b.id === party.me)?.score || 0;
+  setTimeout(() => {
+    if (!party || seq !== my) return; // a newer screen arrived meanwhile
+    $('verdict').textContent = !mine ? 'Næste sang er din' : ok ? 'Rigtigt!' : mine.ans == null ? 'For sent!' : 'Forkert!';
+    $('verdict').className = 'verdict ' + (ok ? 'ok' : 'no');
+    $('sub').className = 'sub ' + (ok ? 'ok' : 'no');
+    $('sub').textContent = ok ? '+1 point' : mine?.ans != null ? `Du svarede: ${party.q.opts[mine.ans]}` : '';
+    if (mine) document.body.classList.add(ok ? 'tint-ok' : 'tint-no');
+    if (ok) confetti();
+    setCoverUrl($('cover'), m.cover);
+    $('rtitle').textContent = m.title; $('rartist').textContent = m.artist;
+    $('qn2').textContent = `${m.n}/${m.total}`; $('sc2').textContent = party.score;
+    boardRows($('board'), m.board, r => ({ text: r.score + ' p' + (m.results[r.id] ? (m.results[r.id].ok ? ' ✓' : ' ✗') : ''), cls: m.results[r.id]?.ok ? 'ok' : '' }));
+    $('board').hidden = false;
+    $('next').hidden = $('pause').hidden = !party.host; $('rwait').hidden = party.host;
+    $('pause').textContent = 'Pause musik';
+    show('s-reveal');
+  }, 1000);
+}
+function renderEnd(m) {
+  stopClip(); clearFx(); clearInterval(party.tick);
+  const top = m.board[0], tie = m.board.length > 1 && m.board[1].score === top.score;
+  $('final').textContent = tie ? 'Uafgjort!' : `${top.name} vinder!`;
+  $('final').style.fontSize = '44px';
+  $('finalmsg').textContent = `${top.score} point`;
+  boardRows($('recap'), m.board);
+  $('again').hidden = !party.host; $('ewait').hidden = party.host;
+  if (!tie && top.id === party.me) confetti();
+  show('s-end');
+}
+
+$('create').onclick = createParty;
+$('join').onclick = () => { if (myName()) { $('jerr').textContent = ''; show('s-join'); $('codein').focus(); } };
+$('jback').onclick = () => { if (party) partyGone(''); show('s-start'); };
+$('joingo').onclick = joinParty;
+$('codein').oninput = e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); };
+$('codein').onkeydown = e => { if (e.key === 'Enter') joinParty(); };
+$('ready').onclick = () => { unlockAudio(); act({ t: 'ready', v: !party.myReady }); };
+$('start').onclick = hostStart;
+$('leave').onclick = leaveParty;
+
 // No cover on Deezer (empty md5_image) or a broken image: leave the black square.
 function setCover(el, d, size) {
   el.style.backgroundImage = '';
   const a = d.album || {};
-  if (!a.md5_image || !a[size]) return;
+  if (a.md5_image) setCoverUrl(el, a[size]);
+}
+function setCoverUrl(el, url) {
+  el.style.backgroundImage = '';
+  if (!url) return;
   const img = new Image();
-  img.onload = () => { el.style.backgroundImage = `url("${a[size]}")`; };
-  img.src = a[size];
+  img.onload = () => { el.style.backgroundImage = `url("${url}")`; };
+  img.src = url;
 }
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); scrollTo(0, 0); }
 $('go').onclick = startGame;
-$('again').onclick = () => { renderSettings(); show('s-start'); };
-$('quit').onclick = () => { stopClip(); clearFx(); game = null; renderSettings(); show('s-start'); };
+$('again').onclick = () => { if (party) return hostToLobby(); renderSettings(); show('s-start'); };
+$('quit').onclick = () => { if (party) return leaveParty(); stopClip(); clearFx(); game = null; renderSettings(); show('s-start'); };
 renderSettings();
 </script>
 </body>
